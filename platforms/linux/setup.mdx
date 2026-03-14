@@ -1,0 +1,399 @@
+---
+title: "Linux Setup"
+description: "Get started with LibrePods on Linux systems"
+---
+
+LibrePods for Linux is a native Qt6 application that provides noise control, battery monitoring, and hearing aid features for AirPods.
+
+<Note>
+  The current stable version has limited features. A new version with full feature parity is in development ([#241](https://github.com/kavishdevar/librepods/pull/241)).
+</Note>
+
+## Features
+
+The Linux client currently supports:
+
+<CardGroup cols={2}>
+  <Card title="Noise Control" icon="volume">
+    Switch between Off, Transparency, Adaptive, and Noise Cancellation modes
+  </Card>
+  
+  <Card title="Battery Monitoring" icon="battery-half">
+    Real-time battery levels for AirPods and case
+  </Card>
+  
+  <Card title="Ear Detection" icon="ear">
+    Automatic play/pause when removing AirPods
+  </Card>
+  
+  <Card title="Conversational Awareness" icon="comments">
+    Automatic volume lowering when speaking
+  </Card>
+  
+  <Card title="Hearing Aid" icon="ear-listen">
+    Full hearing aid configuration and audiogram support
+  </Card>
+  
+  <Card title="Multi-device Handoff" icon="shuffle">
+    Seamless switching between Android and Linux
+  </Card>
+</CardGroup>
+
+## Prerequisites
+
+Before installing LibrePods, ensure you have the required dependencies.
+
+### System Requirements
+
+- **Linux kernel**: 5.10 or higher (for modern Bluetooth stack)
+- **BlueZ**: 5.50 or higher
+- **Architecture**: x86_64 or ARM64
+- **Audio stack**: PipeWire (recommended) or PulseAudio
+
+### Required Dependencies
+
+<Tabs>
+  <Tab title="Arch Linux">
+    ```bash
+    sudo pacman -S qt6-base qt6-connectivity qt6-multimedia-ffmpeg qt6-multimedia \
+                   openssl libpulse cmake base-devel
+    ```
+  </Tab>
+  
+  <Tab title="Debian/Ubuntu">
+    ```bash
+    sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev \
+                         qt6-multimedia-dev qml6-module-qtquick-controls \
+                         qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+                         qml6-module-qtquick-window qml6-module-qtquick-layouts \
+                         libssl-dev libpulse-dev cmake build-essential
+    ```
+  </Tab>
+  
+  <Tab title="Fedora">
+    ```bash
+    sudo dnf install qt6-qtbase-devel qt6-qtconnectivity-devel \
+                     qt6-qtmultimedia-devel qt6-qtdeclarative-devel \
+                     openssl-devel pulseaudio-libs-devel cmake gcc-c++
+    ```
+  </Tab>
+</Tabs>
+
+## Building from Source
+
+<Steps>
+  <Step title="Clone the Repository">
+    ```bash
+    git clone https://github.com/kavishdevar/librepods.git
+    cd librepods/linux
+    ```
+  </Step>
+
+  <Step title="Create Build Directory">
+    ```bash
+    mkdir build
+    cd build
+    ```
+  </Step>
+
+  <Step title="Run CMake">
+    Configure the build with CMake:
+    
+    ```bash
+    cmake ..
+    ```
+    
+    This will:
+    - Detect Qt6 installation
+    - Verify all dependencies are available
+    - Configure build options
+    - Generate Makefiles
+  </Step>
+
+  <Step title="Compile">
+    Build the application using all available CPU cores:
+    
+    ```bash
+    make -j $(nproc)
+    ```
+    
+    This typically takes 2-5 minutes depending on your system.
+  </Step>
+
+  <Step title="Verify Build">
+    Check that the binary was created successfully:
+    
+    ```bash
+    ls -lh librepods
+    ```
+    
+    You should see an executable file named `librepods`.
+  </Step>
+</Steps>
+
+## Installation
+
+After building, you can either run LibrePods directly or install it system-wide.
+
+### Running Directly
+
+From the build directory:
+
+```bash
+./librepods
+```
+
+### Installing System-wide
+
+```bash
+sudo make install
+```
+
+This installs:
+- Binary to `/usr/local/bin/librepods`
+- Desktop entry to `/usr/share/applications/`
+- Icon to `/usr/share/icons/hicolor/`
+
+### Creating a Desktop Entry (Manual)
+
+If `make install` doesn't create a desktop entry, create one manually:
+
+```desktop
+[Desktop Entry]
+Name=LibrePods
+Comment=AirPods companion app for Linux
+Exec=/path/to/librepods
+Icon=librepods
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Utility;
+```
+
+Save as `~/.local/share/applications/librepods.desktop` and run:
+
+```bash
+update-desktop-database ~/.local/share/applications/
+```
+
+## Initial Configuration
+
+<Steps>
+  <Step title="Pair Your AirPods">
+    Use your system's Bluetooth settings to pair AirPods:
+    
+    ```bash
+    # Using bluetoothctl
+    bluetoothctl
+    [bluetooth]# power on
+    [bluetooth]# agent on
+    [bluetooth]# default-agent
+    [bluetooth]# scan on
+    # Put AirPods in pairing mode (hold button on case)
+    [bluetooth]# pair XX:XX:XX:XX:XX:XX
+    [bluetooth]# trust XX:XX:XX:XX:XX:XX
+    [bluetooth]# connect XX:XX:XX:XX:XX:XX
+    ```
+    
+    Or use your desktop environment's Bluetooth manager (GNOME Settings, KDE System Settings, etc.).
+  </Step>
+
+  <Step title="Enable Advanced Features (Optional)">
+    To unlock hearing aid and customized transparency features, edit `/etc/bluetooth/main.conf`:
+    
+    ```bash
+    sudo nano /etc/bluetooth/main.conf
+    ```
+    
+    Add or modify this line:
+    
+    ```ini
+    [General]
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    This sets the Device ID to Apple's vendor ID (`004C`).
+  </Step>
+
+  <Step title="Restart Bluetooth Service">
+    Apply the configuration changes:
+    
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    <Warning>
+      After changing the DeviceID, you may need to re-pair your AirPods as they cache this information.
+    </Warning>
+  </Step>
+
+  <Step title="Launch LibrePods">
+    Start the application:
+    
+    ```bash
+    librepods
+    ```
+    
+    Or launch from your application menu.
+  </Step>
+</Steps>
+
+## System Tray Integration
+
+LibrePods runs in the system tray for quick access:
+
+<Frame>
+  
+</Frame>
+
+### Tray Menu Options
+
+- **Left-click**: View battery status
+- **Right-click**: Access control menu
+  - Toggle Conversational Awareness
+  - Switch noise control modes
+  - View battery levels
+  - Control playback
+
+### System Tray Requirements
+
+Some desktop environments require additional setup:
+
+<Tabs>
+  <Tab title="GNOME">
+    Install AppIndicator extension:
+    
+    ```bash
+    # GNOME 43+
+    sudo apt install gnome-shell-extension-appindicator
+    # or
+    sudo pacman -S gnome-shell-extension-appindicator
+    ```
+    
+    Enable in GNOME Extensions app.
+  </Tab>
+  
+  <Tab title="KDE Plasma">
+    System tray works out of the box.
+    
+    Right-click panel → Configure System Tray → Entries → Set LibrePods to "Shown"
+  </Tab>
+  
+  <Tab title="XFCE">
+    System tray works with the default panel plugin.
+    
+    Panel → Add New Items → Notification Area
+  </Tab>
+</Tabs>
+
+## Configuring Media Controls
+
+For tap gestures on AirPods to control media playback, AVRCP support must be enabled.
+
+### PipeWire (Recommended)
+
+Create WirePlumber configuration:
+
+```bash
+mkdir -p ~/.config/wireplumber/wireplumber.conf.d
+```
+
+Create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf`:
+
+```conf
+monitor.bluez.properties = {
+  # Enable dummy AVRCP player for proper media control support
+  bluez5.dummy-avrcp-player = true
+}
+```
+
+Restart WirePlumber:
+
+```bash
+systemctl --user restart wireplumber
+```
+
+<Warning>
+  **Do NOT run `mpris-proxy` with PipeWire** - it will conflict with WirePlumber's AVRCP implementation and break media controls.
+</Warning>
+
+### PulseAudio
+
+Enable and start the MPRIS proxy service:
+
+```bash
+systemctl --user enable --now mpris-proxy
+```
+
+Verify it's running:
+
+```bash
+systemctl --user status mpris-proxy
+```
+
+## Hearing Aid Configuration
+
+<Note>
+  Hearing aid features require an existing audiogram and the DeviceID to be set to Apple's vendor ID (see Initial Configuration above).
+</Note>
+
+LibrePods includes a separate Python script for hearing aid configuration:
+
+<Steps>
+  <Step title="Navigate to Linux Directory">
+    ```bash
+    cd librepods/linux
+    ```
+  </Step>
+
+  <Step title="Run Hearing Aid Script">
+    ```bash
+    python3 hearing_aid.py
+    ```
+    
+    The script will:
+    - Connect to your AirPods
+    - Load current hearing aid settings
+    - Present a configuration interface
+  </Step>
+
+  <Step title="Configure Settings">
+    Available adjustments:
+    
+    - **Audiogram**: 8 frequencies (250Hz, 500Hz, 1kHz, 2kHz, 3kHz, 4kHz, 6kHz, 8kHz)
+    - **Amplification**: Boost level for each ear
+    - **Balance**: Left/right balance adjustment
+    - **Tone**: Sound profile tuning
+    - **Ambient Noise Reduction**: Background noise filtering
+    - **Own Voice Amplification**: Adjust how you hear yourself
+    - **Conversation Boost**: Enhanced speech clarity
+  </Step>
+
+  <Step title="Apply and Test">
+    Save the configuration and test with your AirPods.
+    
+    The settings are stored on the AirPods themselves.
+  </Step>
+</Steps>
+
+### Why a Separate Script?
+
+The hearing aid script uses direct BlueZ socket connections (PSM-based), while the main app uses Qt's QBluetooth API (UUID-based). QBluetooth doesn't currently support PSM connections, so a separate script is needed.
+
+Future versions will integrate hearing aid features directly into the main application.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Troubleshooting" icon="wrench" href="/platforms/linux/troubleshooting">
+    Common issues and solutions for Linux
+  </Card>
+  <Card title="Features" icon="star" href="/introduction">
+    Explore all LibrePods features
+  </Card>
+  <Card title="Hearing Aid" icon="ear-listen" href="/features/hearing-aid">
+    Learn about hearing aid features
+  </Card>
+  <Card title="Multi-device" icon="shuffle" href="/features/multi-device">
+    Use AirPods with multiple devices
+  </Card>
+</CardGroup>

@@ -1,0 +1,466 @@
+---
+title: Linux Troubleshooting
+description: Solutions to Linux-specific issues with LibrePods
+icon: linux
+---
+
+## Media Control Issues
+
+### Play/Pause/Skip Controls Not Working
+
+If tap gestures on your AirPods aren't working for media control (play, pause, skip), you need to enable AVRCP (Audio/Video Remote Control Profile) support. The solution depends on which audio stack you're using.
+
+<Accordion title="Which audio stack am I using?">
+  Most modern Linux distributions use PipeWire, but some still use PulseAudio. To check:
+
+  ```bash
+  pactl info | grep "Server Name"
+  ```
+
+  - If you see "PulseAudio (on PipeWire)" → You're using **PipeWire**
+  - If you see "pulseaudio" → You're using **PulseAudio**
+</Accordion>
+
+#### PipeWire/WirePlumber (Recommended)
+
+If you're using PipeWire with WirePlumber:
+
+<Steps>
+  <Step title="Create WirePlumber configuration">
+    Create the configuration directory if it doesn't exist:
+
+    ```bash
+    mkdir -p ~/.config/wireplumber/wireplumber.conf.d
+    ```
+  </Step>
+  
+  <Step title="Add AVRCP configuration">
+    Create the file `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf` with the following content:
+
+    ```conf
+    monitor.bluez.properties = {
+      # Enable dummy AVRCP player for proper media control support
+      # This is required for AirPods and other devices to send play/pause/skip commands
+      bluez5.dummy-avrcp-player = true
+    }
+    ```
+  </Step>
+  
+  <Step title="Restart WirePlumber">
+    Restart the WirePlumber service to apply changes:
+
+    ```bash
+    systemctl --user restart wireplumber
+    ```
+  </Step>
+  
+  <Step title="Reconnect AirPods">
+    Disconnect and reconnect your AirPods, then test the media controls.
+  </Step>
+</Steps>
+
+<Warning>
+  **Do NOT run `mpris-proxy` if you're using WirePlumber/PipeWire.** Running mpris-proxy alongside WirePlumber will cause conflicts and break media controls. Only use the configuration file method above.
+</Warning>
+
+#### PulseAudio
+
+If you're using PulseAudio (not PipeWire):
+
+<Steps>
+  <Step title="Enable mpris-proxy">
+    Enable and start the mpris-proxy service:
+
+    ```bash
+    systemctl --user enable --now mpris-proxy
+    ```
+  </Step>
+  
+  <Step title="Verify the service is running">
+    Check the service status:
+
+    ```bash
+    systemctl --user status mpris-proxy
+    ```
+  </Step>
+  
+  <Step title="Reconnect AirPods">
+    Disconnect and reconnect your AirPods, then test the media controls.
+  </Step>
+</Steps>
+
+<Note>
+  The mpris-proxy service bridges MPRIS (Media Player Remote Interfacing Specification) commands from your AirPods to your media players, enabling play/pause/skip functionality.
+</Note>
+
+## Audio Stack Issues
+
+<AccordionGroup>
+  <Accordion title="Audio stuttering or crackling">
+    <Steps>
+      <Step title="Check Bluetooth signal strength">
+        Move closer to your computer and remove obstacles between the device and AirPods.
+      </Step>
+      
+      <Step title="Disable Wi-Fi temporarily">
+        Some Wi-Fi adapters interfere with Bluetooth. Test if disabling Wi-Fi improves audio quality.
+      </Step>
+      
+      <Step title="Adjust PipeWire buffer settings (PipeWire users)">
+        Edit or create `~/.config/pipewire/pipewire.conf.d/99-bluetooth.conf`:
+
+        ```conf
+        context.properties = {
+            default.clock.rate = 48000
+            default.clock.quantum = 1024
+            default.clock.min-quantum = 512
+        }
+        ```
+
+        Restart PipeWire:
+        ```bash
+        systemctl --user restart pipewire pipewire-pulse wireplumber
+        ```
+      </Step>
+      
+      <Step title="Check for codec issues">
+        Ensure you're using a compatible Bluetooth codec. In most cases, AAC or SBC should work well with AirPods.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Switching between PipeWire and PulseAudio">
+    If you need to switch audio stacks:
+
+    **To switch to PipeWire (from PulseAudio):**
+
+    ```bash
+    # For Arch/Manjaro
+    sudo pacman -S pipewire pipewire-pulse pipewire-alsa wireplumber
+    systemctl --user enable --now pipewire pipewire-pulse wireplumber
+
+    # For Debian/Ubuntu
+    sudo apt install pipewire pipewire-pulse wireplumber
+    systemctl --user --now enable pipewire pipewire-pulse wireplumber
+
+    # For Fedora
+    sudo dnf install pipewire pipewire-pulseaudio wireplumber
+    systemctl --user --now enable pipewire pipewire-pulse wireplumber
+    ```
+
+    **To switch back to PulseAudio:**
+
+    ```bash
+    systemctl --user --now disable pipewire pipewire-pulse wireplumber
+    systemctl --user --now enable pulseaudio
+    ```
+
+    After switching, reboot your system.
+  </Accordion>
+</AccordionGroup>
+
+## Hearing Aid Disconnection Issues
+
+<Warning>
+  When using hearing aid features, AirPods may disconnect after a short period and play the disconnect sound.
+</Warning>
+
+### Why This Happens
+
+This is likely due to the AirPods expecting certain information from an Apple device. Since LibrePods hasn't implemented everything that an Apple device does, the AirPods may disconnect when in hearing aid mode.
+
+### Solution
+
+<Note>
+  You **don't need to reconnect manually**. The LibrePods hearing aid script handles reconnection automatically.
+</Note>
+
+<Steps>
+  <Step title="Use hearing aid features with the script">
+    When configuring hearing aid features, use the provided `hearing_aid.py` script:
+
+    ```bash
+    cd ~/workspace/source/linux
+    python3 hearing_aid.py
+    ```
+
+    The script will automatically handle disconnections and reconnections.
+  </Step>
+  
+  <Step title="Configure your settings">
+    While the script is running, adjust:
+    - Audiogram values for 8 frequencies (250Hz-8kHz)
+    - Amplification levels
+    - Balance (left/right)
+    - Tone adjustments
+    - Ambient noise reduction
+    - Own voice amplification
+    - Conversation boost
+  </Step>
+  
+  <Step title="Revert DeviceID after configuration">
+    Once you're done setting up hearing aid features, revert the DeviceID in `/etc/bluetooth/main.conf` to its previous value:
+
+    1. Edit `/etc/bluetooth/main.conf`
+    2. Remove or comment out the line: `DeviceID = bluetooth:004C:0000:0000`
+    3. Restart Bluetooth: `sudo systemctl restart bluetooth`
+    4. Re-pair your AirPods
+
+    This prevents frequent disconnections during normal use.
+  </Step>
+</Steps>
+
+<Accordion title="Why is the hearing aid script separate?">
+  The hearing aid script is separate from the main LibrePods application because:
+
+  - QBluetooth (used in the main app) doesn't support connecting to a socket with its PSM (Protocol Service Multiplexer)
+  - QBluetooth only allows connections via UUID
+  - Adding a BlueZ dependency just for hearing aid features would mean maintaining two Bluetooth interfaces
+
+  In the future, QBluetooth will be replaced with native BlueZ calls, and all functionality will be integrated into one application.
+</Accordion>
+
+## VendorID Configuration
+
+Several features require setting the Bluetooth DeviceID characteristic to Apple's VendorID:
+
+- Hearing aid features
+- Customized transparency mode
+- Multi-device connectivity
+- Some accessibility settings
+
+### Setting the VendorID
+
+<Steps>
+  <Step title="Edit Bluetooth configuration">
+    Open `/etc/bluetooth/main.conf` with your preferred editor:
+
+    ```bash
+    sudo nano /etc/bluetooth/main.conf
+    ```
+  </Step>
+  
+  <Step title="Add DeviceID line">
+    Add this line to the file:
+
+    ```conf
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+
+    The value `004C` is Apple's Bluetooth vendor ID.
+  </Step>
+  
+  <Step title="Restart Bluetooth service">
+    Apply the changes by restarting Bluetooth:
+
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+  </Step>
+  
+  <Step title="Re-pair AirPods">
+    <Warning>
+      You may need to re-pair your AirPods because they cache the DeviceID information.
+    </Warning>
+
+    1. Remove AirPods from Bluetooth settings
+    2. Put AirPods in pairing mode
+    3. Pair them again
+  </Step>
+</Steps>
+
+<Note>
+  Remember to revert this change when you're not using features that require it, especially to avoid disconnection issues with hearing aid mode.
+</Note>
+
+## Connection Issues
+
+<AccordionGroup>
+  <Accordion title="AirPods not appearing in Bluetooth devices">
+    <Steps>
+      <Step title="Ensure Bluetooth is enabled">
+        Check that Bluetooth is enabled:
+
+        ```bash
+        bluetoothctl show
+        ```
+
+        If powered off, enable it:
+        ```bash
+        bluetoothctl power on
+        ```
+      </Step>
+      
+      <Step title="Start scanning">
+        Put AirPods in pairing mode (hold the button until LED flashes white), then scan:
+
+        ```bash
+        bluetoothctl scan on
+        ```
+      </Step>
+      
+      <Step title="Check for interference">
+        Ensure no other devices are trying to connect to the AirPods simultaneously.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="LibrePods app won't connect to AirPods">
+    <Steps>
+      <Step title="Verify AirPods are paired in system Bluetooth settings">
+        LibrePods requires the AirPods to be paired at the system level first.
+
+        ```bash
+        bluetoothctl paired-devices
+        ```
+      </Step>
+      
+      <Step title="Check Bluetooth permissions">
+        Ensure the LibrePods app has necessary permissions to access Bluetooth.
+      </Step>
+      
+      <Step title="Review application logs">
+        Run LibrePods from the terminal to see error messages:
+
+        ```bash
+        cd ~/workspace/source/linux/build
+        ./librepods
+        ```
+      </Step>
+      
+      <Step title="Verify dependencies">
+        Ensure all required Qt6 and Bluetooth libraries are installed. See the [Linux installation guide](/installation/linux) for the complete list.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Connection drops during multi-device handoff">
+    If you're using multi-device connectivity (seamless handoff between Android and Linux):
+
+    - Ensure the DeviceID is set to Apple's VendorID on both devices
+    - Keep both devices within close range during handoff
+    - Only one device should be actively playing audio at a time
+    - The "Move to [Device]" notification indicates successful handoff
+  </Accordion>
+</AccordionGroup>
+
+## Feature-Specific Problems
+
+<AccordionGroup>
+  <Accordion title="Conversational Awareness not working">
+    <Steps>
+      <Step title="Verify AirPods model">
+        Conversational Awareness requires AirPods Pro 2nd gen or newer.
+      </Step>
+      
+      <Step title="Enable in LibrePods">
+        Right-click the system tray icon and toggle "Conversational Awareness".
+      </Step>
+      
+      <Step title="Check microphone access">
+        Conversational Awareness needs microphone access to detect when you're speaking.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Noise control modes won't switch">
+    <Steps>
+      <Step title="Verify active connection">
+        Ensure AirPods are connected and showing in the LibrePods tray icon.
+      </Step>
+      
+      <Step title="Check AirPods model support">
+        - Noise Cancellation: AirPods Pro, AirPods Max
+        - Transparency: AirPods Pro, AirPods Max
+        - Adaptive: AirPods Pro 2nd gen or newer
+      </Step>
+      
+      <Step title="Try switching from the app">
+        Right-click the system tray icon and select the desired noise control mode.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Battery status not displaying in tray">
+    <Steps>
+      <Step title="Left-click the tray icon">
+        Battery status appears when you left-click the LibrePods tray icon.
+      </Step>
+      
+      <Step title="Wait for battery sync">
+        Battery information may take a few seconds to sync after connecting.
+      </Step>
+      
+      <Step title="Reconnect AirPods">
+        If battery info doesn't appear, try disconnecting and reconnecting.
+      </Step>
+    </Steps>
+  </Accordion>
+</AccordionGroup>
+
+## Build and Installation Issues
+
+<AccordionGroup>
+  <Accordion title="CMake configuration fails">
+    Ensure all dependencies are installed:
+
+    **Arch/Manjaro:**
+    ```bash
+    sudo pacman -S qt6-base qt6-connectivity qt6-multimedia-ffmpeg qt6-multimedia cmake openssl libpulse
+    ```
+
+    **Debian/Ubuntu:**
+    ```bash
+    sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev qt6-multimedia-dev \
+         qml6-module-qtquick-controls qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+         qml6-module-qtquick-window qml6-module-qtquick-layouts cmake libssl-dev libpulse-dev
+    ```
+
+    **Fedora:**
+    ```bash
+    sudo dnf install qt6-qtbase-devel qt6-qtconnectivity-devel qt6-qtmultimedia-devel \
+         qt6-qtdeclarative-devel cmake openssl-devel pulseaudio-libs-devel
+    ```
+  </Accordion>
+
+  <Accordion title="Compilation errors">
+    <Steps>
+      <Step title="Clean build directory">
+        ```bash
+        cd ~/workspace/source/linux
+        rm -rf build
+        mkdir build
+        cd build
+        ```
+      </Step>
+      
+      <Step title="Reconfigure with CMake">
+        ```bash
+        cmake ..
+        ```
+      </Step>
+      
+      <Step title="Build with verbose output">
+        ```bash
+        make VERBOSE=1
+        ```
+
+        This will show detailed error messages to help identify the issue.
+      </Step>
+    </Steps>
+  </Accordion>
+</AccordionGroup>
+
+## Getting More Help
+
+If you're still experiencing issues:
+
+1. Check the [Common Issues](/troubleshooting/common-issues) page
+2. Review the [Linux README](https://github.com/kavishdevar/librepods/blob/main/linux/README.md)
+3. Search [GitHub Issues](https://github.com/kavishdevar/librepods/issues)
+4. Create a new issue with:
+   - Linux distribution and version
+   - Audio stack (PipeWire/PulseAudio)
+   - LibrePods version and build logs
+   - AirPods model
+   - Detailed error messages

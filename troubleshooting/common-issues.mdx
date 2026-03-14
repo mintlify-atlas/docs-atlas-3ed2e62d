@@ -1,0 +1,191 @@
+---
+title: Common Issues
+description: Solutions to common problems affecting LibrePods across all platforms
+icon: circle-exclamation
+---
+
+## Bluetooth Connectivity Issues
+
+<AccordionGroup>
+  <Accordion title="AirPods won't connect or keep disconnecting">
+    <Steps>
+      <Step title="Verify Bluetooth is enabled">
+        Ensure Bluetooth is turned on in your device settings.
+      </Step>
+      <Step title="Check AirPods battery">
+        Low battery can cause connection issues. Place your AirPods in the charging case and ensure they have sufficient charge.
+      </Step>
+      <Step title="Forget and re-pair the device">
+        Remove the AirPods from your Bluetooth settings and pair them again:
+        
+        1. Open Bluetooth settings
+        2. Find your AirPods in the paired devices list
+        3. Select "Forget" or "Unpair"
+        4. Put AirPods in pairing mode (hold button on case until LED flashes white)
+        5. Reconnect from Bluetooth settings
+      </Step>
+      <Step title="Reset AirPods if issues persist">
+        Hold the button on the charging case for 15 seconds until the LED flashes amber, then white.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Connection drops when using multi-device connectivity">
+    Multi-device connectivity allows up to two devices to be simultaneously connected to your AirPods.
+
+    <Note>
+      When another device takes over audio, you may see a notification similar to "Move to [Device Name]" on the previous device.
+    </Note>
+
+    If you experience frequent disconnections:
+    - Ensure both devices support the required Bluetooth profiles
+    - Try disconnecting other Bluetooth devices to reduce interference
+    - Keep both devices close to the AirPods during use
+  </Accordion>
+
+  <Accordion title="Audio only plays from one AirPod">
+    <Steps>
+      <Step title="Clean the AirPods">
+        Debris in the speaker mesh can block audio. Gently clean with a soft, dry, lint-free cloth.
+      </Step>
+      <Step title="Check balance settings">
+        Some features like customized transparency mode and hearing aid allow adjusting left/right balance. Verify balance is centered.
+      </Step>
+      <Step title="Reset the AirPods">
+        If the issue persists, reset your AirPods by holding the case button for 15 seconds.
+      </Step>
+    </Steps>
+  </Accordion>
+</AccordionGroup>
+
+## Pairing Issues
+
+<AccordionGroup>
+  <Accordion title="AirPods not appearing in Bluetooth device list">
+    <Steps>
+      <Step title="Ensure AirPods are in pairing mode">
+        1. Place both AirPods in the charging case
+        2. Open the lid
+        3. Press and hold the button on the back of the case until the LED flashes white
+      </Step>
+      <Step title="Move closer to your device">
+        AirPods need to be within a few feet of your device during initial pairing.
+      </Step>
+      <Step title="Restart Bluetooth">
+        Turn Bluetooth off and back on in your device settings.
+      </Step>
+      <Step title="Restart your device">
+        If issues persist, restart your phone or computer.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Name change not reflecting after renaming AirPods">
+    <Warning>
+      When renaming your AirPods through LibrePods, you'll need to re-pair them with your device for the name change to take effect. This is a limitation of how Bluetooth device naming works.
+    </Warning>
+
+    To apply the name change:
+    1. Forget/unpair the AirPods from your device
+    2. Re-pair them following the standard pairing process
+    3. The new name should now appear
+  </Accordion>
+</AccordionGroup>
+
+## Feature-Specific Issues
+
+<AccordionGroup>
+  <Accordion title="Cannot switch to 'Off' noise control mode">
+    <Note>
+      Due to recent AirPods firmware upgrades, you must enable the **"Off listening mode"** setting to switch to "Off" mode. This is because in this mode, loud sounds are not reduced.
+    </Note>
+
+    Enable this setting in LibrePods preferences to access the Off mode.
+  </Accordion>
+
+  <Accordion title="Ear detection keeps triggering incorrectly">
+    If ear detection is too sensitive or not working properly:
+
+    <Steps>
+      <Step title="Clean the sensors">
+        The ear detection sensors are located inside the AirPods. Clean them gently with a dry cotton swab.
+      </Step>
+      <Step title="Check ear tip fit (AirPods Pro)">
+        Poor fit can affect ear detection. Try different ear tip sizes or run the Ear Tip Fit Test if available.
+      </Step>
+      <Step title="Verify ear detection is enabled">
+        Check that ear detection is turned on in LibrePods settings.
+      </Step>
+    </Steps>
+
+    <Note>
+      When you take both AirPods out, LibrePods automatically switches audio to your device speaker. However, your device might keep trying to reconnect the A2DP audio profile. LibrePods attempts to disconnect A2DP automatically when it detects the AirPods are not in your ears.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Battery status not showing correctly">
+    <Steps>
+      <Step title="Ensure AirPods are connected">
+        Battery information is only available when AirPods are actively connected.
+      </Step>
+      <Step title="Wait for battery sync">
+        Battery levels may take a few seconds to update after connecting.
+      </Step>
+      <Step title="Reconnect the AirPods">
+        If battery status remains unavailable, disconnect and reconnect your AirPods.
+      </Step>
+    </Steps>
+  </Accordion>
+</AccordionGroup>
+
+## Advanced Features
+
+### VendorID Configuration
+
+Several advanced features require setting the VendorID in the Bluetooth Device Identification (DID) profile to Apple's ID:
+
+- Multi-device connectivity (up to 2 devices)
+- Customized transparency mode (amplification, balance, tone, conversation boost, ambient noise reduction)
+- Hearing aid features
+- Some accessibility settings
+
+<Accordion title="How to enable VendorID features">
+  **On Linux:**
+  
+  Edit `/etc/bluetooth/main.conf` and add:
+  
+  ```conf
+  DeviceID = bluetooth:004C:0000:0000
+  ```
+  
+  Then restart the Bluetooth service:
+  
+  ```bash
+  sudo systemctl restart bluetooth
+  ```
+  
+  <Warning>
+    You may need to re-pair your AirPods after changing the DeviceID, as they cache this information.
+  </Warning>
+
+  **On Android:**
+  
+  Enable the **"Act as Apple device"** setting in the LibrePods app settings.
+</Accordion>
+
+## Getting Help
+
+If you're still experiencing issues after trying these solutions:
+
+1. Check the platform-specific troubleshooting pages:
+   - [Android Troubleshooting](/troubleshooting/android)
+   - [Linux Troubleshooting](/troubleshooting/linux)
+
+2. Search existing issues on [GitHub](https://github.com/kavishdevar/librepods/issues)
+
+3. If your issue is new, [create an issue](https://github.com/kavishdevar/librepods/issues/new) with:
+   - Your device model and OS version
+   - AirPods model
+   - LibrePods version
+   - Steps to reproduce the issue
+   - Any error messages or logs

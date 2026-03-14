@@ -1,0 +1,312 @@
+---
+title: 'Accessibility Features'
+description: 'Configure headphone accommodations, transparency customization, and hearing assistance features'
+---
+
+## Overview
+
+AirPods Pro 2 and AirPods 4 with ANC include advanced accessibility features designed to enhance audio for users with different hearing needs. These features include headphone accommodations with custom EQ, transparency mode customization, and conversational awareness.
+
+## Conversational Awareness
+
+### Overview
+
+Conversational Awareness automatically reduces audio volume and switches to Transparency mode when the user starts speaking, making conversations easier without removing the earbuds.
+
+<Note>
+  This feature is only available on AirPods Pro 2 and AirPods 4 with ANC.
+</Note>
+
+### Enabling Feature Support
+
+Before using Conversational Awareness, send the feature enablement packet:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+This enables:
+- Conversational Awareness during audio playback
+- Adaptive Transparency mode
+
+### Control Packet Format
+
+To toggle Conversational Awareness:
+
+```plaintext
+04 00 04 00 09 00 28 [setting] 00 00 00
+```
+
+<ParamField path="Setting" type="byte" required>
+  Conversational Awareness setting:
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ParamField>
+
+### Example: Enabling Conversational Awareness
+
+```plaintext
+04 00 04 00 09 00 28 01 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 28` | Conversational awareness header |
+| 8 | `0x01` | Setting: Enabled |
+| 9-11 | `00 00 00` | Padding |
+
+### Example: Disabling Conversational Awareness
+
+```plaintext
+04 00 04 00 09 00 28 02 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 28` | Conversational awareness header |
+| 8 | `0x02` | Setting: Disabled |
+| 9-11 | `00 00 00` | Padding |
+
+### Reading Current State
+
+After requesting notifications, the AirPods send the current Conversational Awareness state:
+
+```plaintext
+04 00 04 00 09 00 28 [status] 00 00 00
+```
+
+<ResponseField name="Status" type="byte" required>
+  Current state:
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<Info>
+  This status packet is only sent once after requesting notifications, not when the state is actively changed.
+</Info>
+
+### Volume Reduction Notifications
+
+When Conversational Awareness is active, the AirPods send volume adjustment notifications:
+
+```plaintext
+04 00 04 00 4B 00 02 00 01 [level]
+```
+
+<ResponseField name="Level" type="byte" required>
+  Volume adjustment level:
+  - `0x01` or `0x02` - Person started speaking; greatly reduce volume
+  - `0x03` - Person stopped speaking; increase volume back to normal
+  - Intermediate values (0x04-0x07) - Intermediate volume levels
+  - `0x08` or `0x09` - Normal volume
+</ResponseField>
+
+### Example: User Started Speaking
+
+```plaintext
+04 00 04 00 4B 00 02 00 01 01
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 4B 00` | Volume notification header |
+| 7-9 | `02 00 01` | Notification type |
+| 10 | `0x01` | Level: Reduce volume (speaking) |
+
+### Example: User Stopped Speaking
+
+```plaintext
+04 00 04 00 4B 00 02 00 01 03
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 4B 00` | Volume notification header |
+| 7-9 | `02 00 01` | Notification type |
+| 10 | `0x03` | Level: Restore volume (stopped speaking) |
+
+## Headphone Accommodation
+
+### Overview
+
+Headphone Accommodation provides custom audio tuning with separate settings for phone calls and media playback, plus an 8-band equalizer.
+
+### Packet Format
+
+```plaintext
+04 00 04 00 53 00 84 00 02 02 [Phone] [Media]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+```
+
+<ParamField path="Phone" type="byte" required>
+  Accommodation for phone calls:
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ParamField>
+
+<ParamField path="Media" type="byte" required>
+  Accommodation for media:
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ParamField>
+
+<ParamField path="EQ Bands" type="int16-le" required>
+  Eight equalizer bands, each a 16-bit little-endian integer with values from 0-100. The EQ configuration is duplicated three times in the packet.
+</ParamField>
+
+### Example: Enabling Headphone Accommodation
+
+Enabling both phone and media with flat EQ (all bands at 50):
+
+```plaintext
+04 00 04 00 53 00 84 00 02 02 01 01
+32 00 32 00 32 00 32 00 32 00 32 00 32 00 32 00
+32 00 32 00 32 00 32 00 32 00 32 00 32 00 32 00
+32 00 32 00 32 00 32 00 32 00 32 00 32 00 32 00
+```
+
+| Component | Bytes | Value | Interpretation |
+|-----------|-------|-------|----------------|
+| Header | 1-6 | `04 00 04 00 53 00` | Accommodation header |
+| Prefix | 7-10 | `84 00 02 02` | Configuration prefix |
+| Phone | 11 | `0x01` | Enabled |
+| Media | 12 | `0x01` | Enabled |
+| EQ Bands 1-8 | 13-28 | `32 00` × 8 | Each band at 50 (0x0032 LE) |
+| EQ Bands 1-8 (dup) | 29-44 | `32 00` × 8 | Duplicate |
+| EQ Bands 1-8 (dup) | 45-60 | `32 00` × 8 | Duplicate |
+
+<Warning>
+  The EQ configuration must be duplicated three times in the packet. All three copies should be identical.
+</Warning>
+
+## Customize Transparency Mode
+
+### Overview
+
+Custom transparency settings allow fine-tuned control over how outside sound is processed, including amplification, tone adjustment, conversation boost, and ambient noise reduction. Settings can be configured separately for left and right earbuds.
+
+### Packet Format
+
+```plaintext
+12 18 00 [enabled]
+<left bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+<right bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+```
+
+<ParamField path="Enabled" type="float32-le" required>
+  Transparency customization state:
+  - `0.0` - Disabled (4 bytes: `00 00 00 00`)
+  - `1.0` - Enabled (4 bytes: `00 00 80 3F`)
+</ParamField>
+
+### Per-Bud Configuration
+
+Each earbud (left and right) has identical configuration structure:
+
+<ParamField path="EQ Bands" type="float32-le" required>
+  Eight equalizer bands, each as IEEE 754 float (little-endian), range 0.0-100.0
+</ParamField>
+
+<ParamField path="Amplification" type="float32-le" required>
+  Amplification level, IEEE 754 float (little-endian), range 0.0-2.0
+</ParamField>
+
+<ParamField path="Tone" type="float32-le" required>
+  Tone adjustment, IEEE 754 float (little-endian), range 0.0-2.0
+</ParamField>
+
+<ParamField path="Conversation Boost" type="float32-le" required>
+  Conversation boost:
+  - `0.0` - Disabled (4 bytes: `00 00 00 00`)
+  - `1.0` - Enabled (4 bytes: `00 00 80 3F`)
+</ParamField>
+
+<ParamField path="Ambient Noise Reduction" type="float32-le" required>
+  Ambient noise reduction level, IEEE 754 float (little-endian), range 0.0-1.0
+</ParamField>
+
+### Example: Basic Transparency Customization
+
+Enabling transparency with moderate amplification (1.0), neutral tone (1.0), conversation boost on, and 50% noise reduction:
+
+```plaintext
+12 18 00 00 00 80 3F
+<left bud: EQ bands at 50.0>
+00 00 48 42 00 00 48 42 00 00 48 42 00 00 48 42
+00 00 48 42 00 00 48 42 00 00 48 42 00 00 48 42
+<left bud: amplification=1.0, tone=1.0, conversation=1.0, noise reduction=0.5>
+00 00 80 3F 00 00 80 3F 00 00 80 3F 00 00 00 3F
+<right bud: same as left>
+00 00 48 42 00 00 48 42 00 00 48 42 00 00 48 42
+00 00 48 42 00 00 48 42 00 00 48 42 00 00 48 42
+00 00 80 3F 00 00 80 3F 00 00 80 3F 00 00 00 3F
+```
+
+| Component | Value | Hex (LE) | Description |
+|-----------|-------|----------|-------------|
+| Header | - | `12 18 00` | Transparency custom header |
+| Enabled | 1.0 | `00 00 80 3F` | Feature enabled |
+| EQ Band (each) | 50.0 | `00 00 48 42` | Mid-level EQ |
+| Amplification | 1.0 | `00 00 80 3F` | Standard amplification |
+| Tone | 1.0 | `00 00 80 3F` | Neutral tone |
+| Conversation Boost | 1.0 | `00 00 80 3F` | Enabled |
+| Noise Reduction | 0.5 | `00 00 00 3F` | 50% reduction |
+
+### IEEE 754 Float Reference
+
+Common values as IEEE 754 floats (little-endian):
+
+| Decimal Value | Hex Bytes (LE) |
+|---------------|----------------|
+| 0.0 | `00 00 00 00` |
+| 0.5 | `00 00 00 3F` |
+| 1.0 | `00 00 80 3F` |
+| 1.5 | `00 00 C0 3F` |
+| 2.0 | `00 00 00 40` |
+| 50.0 | `00 00 48 42` |
+| 100.0 | `00 00 C8 42` |
+
+<Warning>
+  After sending transparency customization settings, you must also send the Headphone Accommodation packet to ensure settings are applied correctly.
+</Warning>
+
+## Implementation Notes
+
+### Feature Compatibility
+
+| Feature | AirPods Pro 2 | AirPods 4 ANC | Other Models |
+|---------|---------------|---------------|---------------|
+| Conversational Awareness | ✓ | ✓ | ✗ |
+| Headphone Accommodation | ✓ | ✓ | Limited |
+| Transparency Customization | ✓ | ✓ | ✗ |
+
+### Configuration Workflow
+
+1. **Send feature enablement packet** (for Conversational Awareness)
+2. **Configure accessibility features** in this order:
+   - Transparency customization (if needed)
+   - Headphone Accommodation (required after transparency customization)
+   - Conversational Awareness toggle
+3. **Monitor notifications** for volume adjustment events
+
+<Info>
+  The order of configuration matters. Always send Headphone Accommodation after Transparency customization to ensure proper application of settings.
+</Info>
+
+## Related Commands
+
+- [Noise Control](/protocol/noise-control) - Transparency mode settings
+- [Feature Enablement](/protocol/handshake) - Enable advanced features
+- [EQ Configuration](/protocol/accessibility) - Audio tuning options

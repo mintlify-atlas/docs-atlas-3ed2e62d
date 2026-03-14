@@ -1,0 +1,354 @@
+---
+title: "Quick Settings Tile"
+description: "Control your AirPods directly from Android's Quick Settings panel"
+---
+
+LibrePods provides a Quick Settings tile for instant access to noise control modes without opening the app.
+
+## Adding the Tile
+
+<Steps>
+  <Step title="Open Quick Settings">
+    Swipe down from the top of your screen twice to fully expand the Quick Settings panel.
+  </Step>
+
+  <Step title="Edit Tiles">
+    Tap the pencil/edit icon (usually at the bottom of the Quick Settings panel).
+    
+    <Note>
+      The location of the edit button varies by Android skin:
+      - **Stock Android**: Bottom left pencil icon
+      - **Samsung One UI**: Three-dot menu → Edit buttons
+      - **MIUI**: Edit icon at top right
+      - **ColorOS/OxygenOS**: Pencil icon at top right
+    </Note>
+  </Step>
+
+  <Step title="Find LibrePods Tile">
+    Scroll through the available tiles and find **"AirPods"** or **"LibrePods"**.
+    
+    It may be in the "Hold and drag to add tiles" section or similar.
+  </Step>
+
+  <Step title="Add to Quick Settings">
+    Long-press and drag the LibrePods tile to your active Quick Settings area.
+    
+    Position it wherever you prefer in your tile layout.
+  </Step>
+
+  <Step title="Done">
+    Tap "Done" or the back button to exit edit mode.
+    
+    The LibrePods tile should now be visible in your Quick Settings panel.
+  </Step>
+</Steps>
+
+## Tile States
+
+The Quick Settings tile displays different states based on your AirPods connection and current noise control mode.
+
+### Connected States
+
+When your AirPods are connected, the tile shows:
+
+<CardGroup cols={2}>
+  <Card title="Off Mode" icon="circle-xmark">
+    **Label**: Off  
+    **Subtitle**: Your AirPods name  
+    **State**: Active (colored)
+  </Card>
+  
+  <Card title="Transparency" icon="ear">
+    **Label**: Transparency  
+    **Subtitle**: Your AirPods name  
+    **State**: Active (colored)
+  </Card>
+  
+  <Card title="Adaptive" icon="waveform">
+    **Label**: Adaptive  
+    **Subtitle**: Your AirPods name  
+    **State**: Active (colored)
+  </Card>
+  
+  <Card title="Noise Cancellation" icon="volume-xmark">
+    **Label**: Noise Cancellation  
+    **Subtitle**: Your AirPods name  
+    **State**: Active (colored)
+  </Card>
+</CardGroup>
+
+### Disconnected State
+
+When your AirPods are not connected:
+
+- **Label**: AirPods
+- **Subtitle**: Disconnected
+- **State**: Unavailable (grayed out)
+- **Icon**: Generic AirPods icon
+
+## Click Behavior
+
+You can configure what happens when you tap the Quick Settings tile.
+
+### Dialog Mode (Default)
+
+Tapping the tile opens a dialog with all noise control options:
+
+<Frame>
+  
+</Frame>
+
+**Available Options:**
+- Off (if enabled in settings)
+- Transparency
+- Adaptive
+- Noise Cancellation
+
+### Cycle Mode
+
+Tapping the tile cycles through available noise control modes:
+
+```
+Off → Transparency → Adaptive → Noise Cancellation → Off → ...
+```
+
+If "Off" mode is disabled in settings, it's skipped in the cycle:
+
+```
+Transparency → Adaptive → Noise Cancellation → Transparency → ...
+```
+
+### Changing Click Behavior
+
+<Steps>
+  <Step title="Open LibrePods Settings">
+    Launch the LibrePods app and tap the settings icon.
+  </Step>
+
+  <Step title="Find QS Click Behavior">
+    Scroll to **"Quick Settings Click Behavior"** or **"QS Tile Click Action"**.
+  </Step>
+
+  <Step title="Choose Mode">
+    Select your preferred behavior:
+    - **Show Dialog**: Opens a selection dialog
+    - **Cycle Modes**: Switches to the next mode directly
+  </Step>
+</Steps>
+
+## Off Mode Configuration
+
+<Warning>
+  Due to recent AirPods firmware updates, you must enable **"Off Listening Mode"** in LibrePods settings to switch to "Off" mode.
+  
+  This is because "Off" mode does not reduce loud sounds, which is now a default safety feature.
+</Warning>
+
+### Enabling Off Mode
+
+<Steps>
+  <Step title="Open Settings">
+    Launch LibrePods and navigate to Settings.
+  </Step>
+
+  <Step title="Toggle Off Mode">
+    Find and enable **"Off Listening Mode"**.
+    
+    The Quick Settings tile will now include "Off" as an option.
+  </Step>
+</Steps>
+
+### When Off Mode is Disabled
+
+If "Off Listening Mode" is disabled:
+
+- The tile won't show "Off" as an option
+- If currently in "Off" mode, the tile displays "Transparency" instead
+- Cycling modes skips "Off"
+- The dialog doesn't include an "Off" button
+
+## Implementation Details
+
+For developers and advanced users, here's how the Quick Settings tile works:
+
+### Service Class
+
+```kotlin
+class AirPodsQSService : TileService()
+```
+
+Location: `me.kavishdevar.librepods.services.AirPodsQSService`
+
+### Broadcast Receivers
+
+The tile listens for these broadcasts:
+
+<CodeGroup>
+```kotlin ANC Mode Updates
+// Sent when noise control mode changes
+AirPodsNotifications.ANC_DATA
+
+// Payload
+intent.getIntExtra("data", mode)
+```
+
+```kotlin Connection Status
+// Sent when AirPods connect
+AirPodsNotifications.AIRPODS_CONNECTED
+
+// Sent when AirPods disconnect  
+AirPodsNotifications.AIRPODS_DISCONNECTED
+```
+</CodeGroup>
+
+### Tile Update Logic
+
+```kotlin
+private fun updateTile() {
+    val tile = qsTile ?: return
+    
+    if (isAirPodsConnected) {
+        tile.state = Tile.STATE_ACTIVE
+        tile.label = getModeLabel(currentAncMode)
+        tile.subtitle = deviceName
+        tile.icon = Icon.createWithResource(this, getModeIcon(currentAncMode))
+    } else {
+        tile.state = Tile.STATE_UNAVAILABLE
+        tile.label = "AirPods"
+        tile.subtitle = "Disconnected"
+        tile.icon = Icon.createWithResource(this, R.drawable.airpods)
+    }
+    
+    tile.updateTile()
+}
+```
+
+### Mode Cycling Logic
+
+```kotlin
+private fun getNextAncMode(): Int {
+    val availableModes = getAvailableModes()
+    val currentIndex = availableModes.indexOf(currentAncMode)
+    val nextIndex = (currentIndex + 1) % availableModes.size
+    return availableModes[nextIndex]
+}
+```
+
+## Customization
+
+The Quick Settings tile automatically adapts to your preferences:
+
+### Device Name
+
+The tile displays your custom AirPods name (if set in LibrePods settings) as the subtitle.
+
+**To change:**
+
+1. Open LibrePods settings
+2. Find "Device Name" or "Rename AirPods"
+3. Enter your preferred name
+4. Re-pair AirPods for the name to take effect
+
+### Available Modes
+
+The modes shown in the dialog and cycle depend on:
+
+- **Off Mode Setting**: Whether "Off Listening Mode" is enabled
+- **AirPods Model**: Some modes may not be available on older AirPods
+- **Firmware Version**: Recent firmware may restrict certain modes
+
+### Icons
+
+The tile uses different icons for each mode:
+
+- **Off**: Noise cancellation icon (indicates feature is available)
+- **Transparency**: Ear with sound waves
+- **Adaptive**: Waveform with adaptive icon
+- **Noise Cancellation**: Volume with X (noise canceled)
+- **Disconnected**: Generic AirPods icon
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Tile not appearing in available tiles">
+    **Possible causes:**
+    
+    1. **App not installed properly**
+       - Reinstall LibrePods from the latest release
+       - Ensure the APK installed successfully
+    
+    2. **Android version too old**
+       - Quick Settings tiles require Android 7+ (API 24+)
+       - LibrePods requires Android 13+ (API 33+)
+    
+    3. **Service not registered**
+       - Check `AndroidManifest.xml` includes the tile service
+       - Restart your device
+  </Accordion>
+
+  <Accordion title="Tile shows 'Disconnected' when AirPods are connected">
+    **Solutions:**
+    
+    1. **Check LibrePods app**
+       - Open the LibrePods app
+       - Verify it shows AirPods as connected
+       - Check battery levels are displaying
+    
+    2. **Refresh tile**
+       - Remove and re-add the Quick Settings tile
+       - Toggle Bluetooth off and on
+    
+    3. **Service communication issue**
+       - Close and restart LibrePods app
+       - Check that background restrictions are disabled for LibrePods
+  </Accordion>
+
+  <Accordion title="Clicking tile does nothing">
+    **Solutions:**
+    
+    1. **AirPods not connected**
+       - The tile is disabled when AirPods are disconnected
+       - Connect your AirPods first
+    
+    2. **Dialog mode not working (Android 14+)**
+       - Ensure LibrePods has "Display over other apps" permission
+       - Try switching to "Cycle Mode" instead
+    
+    3. **Service crash**
+       - Check LogCat for errors: `adb logcat | grep AirPodsQSService`
+       - Restart your device
+  </Accordion>
+
+  <Accordion title="Tile not updating after mode change">
+    **Solutions:**
+    
+    1. **Broadcast not received**
+       - Check that LibrePods app is running in the background
+       - Disable battery optimization for LibrePods
+    
+    2. **Tile service stopped**
+       - Close Quick Settings and re-open it
+       - The `onStartListening()` method will re-register receivers
+    
+    3. **Preference out of sync**
+       - Manually switch modes in the app
+       - The tile should sync automatically
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Home Screen Widgets" icon="table-cells" href="/platforms/android/widgets">
+    Add noise control widgets to your home screen
+  </Card>
+  <Card title="Features" icon="star" href="/introduction">
+    Explore all LibrePods features
+  </Card>
+  <Card title="Noise Control" icon="volume" href="/features/noise-control">
+    Learn about noise control modes
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/troubleshooting/android">
+    Common issues and solutions
+  </Card>
+</CardGroup>

@@ -1,0 +1,483 @@
+---
+title: Android Installation
+description: Install LibrePods on your Android device with root and Xposed framework
+---
+
+LibrePods brings all of Apple's exclusive AirPods features to your Android device. This guide covers the complete installation process, including root requirements and Xposed setup.
+
+## System Requirements
+
+Before installing LibrePods, ensure your device meets these requirements:
+
+| Requirement | Specification |
+| --- | --- |
+| **Android Version** | Android 13 (API 33) or higher |
+| **Target SDK** | Android 15 (API 36) |
+| **Root Access** | Required (with exceptions, see below) |
+| **Xposed Framework** | Required for full functionality |
+| **Storage** | ~50MB for app installation |
+
+<Info>
+**App Version**: The current version is **0.2.0** (version code 9)
+</Info>
+
+## Root Requirement Explanation
+
+<Warning>
+**Critical: Root Access Required**
+
+You must have a rooted device with Xposed framework to use LibrePods on Android. This is due to a [bug in the Android Bluetooth stack](https://issuetracker.google.com/issues/371713238).
+
+**There are no exceptions to the root requirement** until Google or your device manufacturer implements a fix.
+</Warning>
+
+### Why Root is Needed
+
+LibrePods requires low-level Bluetooth access that Android's normal API doesn't provide:
+
+- The Android Bluetooth stack has a bug preventing proper communication with AirPods
+- Xposed framework allows runtime patching of the Bluetooth system to work around this bug
+- Without these patches, advanced features like noise control and ear detection won't work
+
+### Exception: ColorOS/OxygenOS 16
+
+If you're using **ColorOS or OxygenOS version 16**, you can use some features without root:
+
+✅ **Works Without Root**:
+- Switching ANC modes
+- Conversational Awareness
+- Ear detection
+- Basic customizations
+
+❌ **Still Requires Root**:
+- Customizing transparency mode
+- Setting up hearing aid features
+- Bluetooth Multipoint (multi-device connectivity)
+
+<Note>
+ColorOS/OxygenOS 16 have fixed some of the Bluetooth stack issues, but premium features still require root and VendorID changes.
+</Note>
+
+### Help Fix the Android Bug
+
+You can help get this fixed in stock Android:
+
+<Steps>
+  <Step title="Visit the Issue Tracker">
+    Go to the [Android Issue Tracker page](https://issuetracker.google.com/issues/371713238)
+  </Step>
+  
+  <Step title="Click the +1 Button">
+    Click the **+1 icon** in the top right of the page (next to the "Hotlists" field)
+  </Step>
+  
+  <Step title="Do NOT Leave Comments">
+    **Do not leave "+1" comments**. Use only the +1 button. Comment spam prevents developers from having technical discussions and discourages Google engineers from engaging with the issue.
+  </Step>
+</Steps>
+
+## Prerequisites
+
+Before installing LibrePods, you need:
+
+<AccordionGroup>
+  <Accordion title="1. Rooted Android Device">
+    Your device must be rooted using one of these methods:
+    
+    - **Magisk** (recommended): Latest stable version
+    - **KernelSU**: Alternative root solution
+    - **APatch**: Another alternative root method
+    
+    <Warning>
+    Rooting your device may void your warranty and can potentially brick your device if done incorrectly. Proceed at your own risk.
+    </Warning>
+  </Accordion>
+  
+  <Accordion title="2. Xposed Framework">
+    You need an Xposed framework implementation:
+    
+    - **LSPosed** (recommended for Magisk/KernelSU)
+    - **EdXposed** (older alternative)
+    
+    The Xposed framework allows LibrePods to hook into the Bluetooth stack and patch the necessary functions at runtime.
+  </Accordion>
+  
+  <Accordion title="3. AirPods Paired to Your Device">
+    Your AirPods should already be paired with your Android device via Bluetooth settings before installing LibrePods.
+    
+    To pair:
+    1. Put AirPods in pairing mode (hold button on case)
+    2. Go to Android Settings > Bluetooth
+    3. Select your AirPods from the list
+    4. Wait for pairing to complete
+  </Accordion>
+</AccordionGroup>
+
+## Installation Methods
+
+There are two ways to install LibrePods on Android:
+
+### Method 1: APK Installation (Recommended)
+
+Install LibrePods as a regular user app with Xposed hooks:
+
+<Steps>
+  <Step title="Download the APK">
+    Download the latest LibrePods APK from the [GitHub Releases page](https://github.com/kavishdevar/librepods/releases)
+    
+    ```bash
+    # Latest version: 0.2.0
+    # File: librepods-v0.2.0.apk
+    ```
+  </Step>
+  
+  <Step title="Install the APK">
+    Transfer the APK to your device and install it:
+    
+    <CodeGroup>
+    ```bash ADB
+    adb install librepods-v0.2.0.apk
+    ```
+    
+    ```text Manual
+    1. Copy APK to your device
+    2. Open Files app and tap the APK
+    3. Tap "Install" and confirm
+    ```
+    </CodeGroup>
+    
+    <Note>
+    You may need to enable "Install from Unknown Sources" in your Android settings.
+    </Note>
+  </Step>
+  
+  <Step title="Enable in LSPosed">
+    Open LSPosed Manager and enable LibrePods:
+    
+    1. Open **LSPosed Manager**
+    2. Go to **Modules** tab
+    3. Find **LibrePods** and enable the toggle
+    4. Tap on LibrePods module
+    5. Enable scope for **System Framework** and **Bluetooth**
+    6. Tap the checkmark to save
+  </Step>
+  
+  <Step title="Reboot Your Device">
+    Reboot your device for the Xposed module to take effect:
+    
+    ```bash
+    adb reboot
+    ```
+    
+    Or use your device's power menu to reboot.
+  </Step>
+  
+  <Step title="Open LibrePods">
+    After rebooting:
+    
+    1. Connect your AirPods
+    2. Open the LibrePods app
+    3. Grant all requested permissions
+    4. Your AirPods should appear and connect automatically
+  </Step>
+</Steps>
+
+### Method 2: Magisk Module (System App)
+
+Install LibrePods as a system app using a Magisk module:
+
+<Steps>
+  <Step title="Download the Magisk Module">
+    Download the LibrePods Magisk module from the [GitHub Releases page](https://github.com/kavishdevar/librepods/releases)
+    
+    ```bash
+    # File: librepods-magisk-v0.2.0.zip
+    ```
+  </Step>
+  
+  <Step title="Install via Magisk Manager">
+    <CodeGroup>
+    ```text Magisk App
+    1. Open Magisk Manager
+    2. Tap "Modules" at the bottom
+    3. Tap "Install from storage"
+    4. Select the downloaded ZIP file
+    5. Wait for installation to complete
+    6. Tap "Reboot"
+    ```
+    
+    ```bash ADB
+    adb push librepods-magisk-v0.2.0.zip /sdcard/
+    adb shell su -c magisk --install-module /sdcard/librepods-magisk-v0.2.0.zip
+    adb reboot
+    ```
+    </CodeGroup>
+  </Step>
+  
+  <Step title="Enable in LSPosed">
+    After reboot, enable LibrePods in LSPosed Manager:
+    
+    1. Open **LSPosed Manager**
+    2. Go to **Modules**
+    3. Enable **LibrePods**
+    4. Set scope to **System Framework** and **Bluetooth**
+    5. Reboot again
+  </Step>
+  
+  <Step title="Verify System App Status">
+    Installing as a system app provides benefits:
+    
+    ✅ AirPods icon appears in Android Settings
+    ✅ Battery status shows in Settings > Bluetooth
+    ✅ More reliable background operation
+  </Step>
+</Steps>
+
+<Info>
+**Why Install as System App?**
+
+Installing LibrePods as a system app via Magisk module allows the AirPods icon and battery status to appear in Android's Settings app, providing better integration with the system.
+</Info>
+
+## Post-Installation Setup
+
+After installing LibrePods, follow these steps to complete setup:
+
+### Grant Permissions
+
+LibrePods requires several permissions to function:
+
+<AccordionGroup>
+  <Accordion title="Required Permissions">
+    - **Bluetooth**: Connect to and control AirPods
+    - **Bluetooth Admin**: Modify Bluetooth settings
+    - **Nearby Devices** (Android 12+): Scan for and connect to Bluetooth devices
+    - **Location**: Required by Android for Bluetooth scanning
+    - **Notifications**: Show battery status and quick controls
+    - **Accessibility Service**: Auto play/pause and media control
+  </Accordion>
+  
+  <Accordion title="Optional Permissions">
+    - **Battery Optimization Exemption**: Prevents Android from killing the background service
+    - **Autostart**: Ensures LibrePods starts when you connect AirPods
+    - **Run in Background**: Maintains connection and features while app is closed
+  </Accordion>
+</AccordionGroup>
+
+### Enable Xposed Hooks
+
+For full functionality, enable the DID hook in LibrePods settings:
+
+<Steps>
+  <Step title="Open App Settings">
+    Open LibrePods and tap the gear icon to access settings
+  </Step>
+  
+  <Step title="Enable 'Act as Apple Device'">
+    Toggle on **"Act as Apple device"** in the settings
+    
+    This changes the DID (Device Identification) profile to Apple's VendorID, enabling:
+    - Multi-device connectivity
+    - Hearing aid features
+    - Customized transparency mode
+    - Full accessibility settings
+  </Step>
+  
+  <Step title="Restart Bluetooth">
+    Turn Bluetooth off and on again for changes to take effect
+  </Step>
+</Steps>
+
+<Warning>
+**Re-pairing May Be Required**
+
+After enabling "Act as Apple device", you may need to unpair and re-pair your AirPods for the VendorID change to take effect.
+</Warning>
+
+## Configuring LibrePods
+
+### Quick Settings Tile
+
+Add the LibrePods Quick Settings tile for easy access:
+
+1. Pull down the notification shade twice
+2. Tap the pencil icon to edit tiles
+3. Drag **LibrePods NC Mode** tile to your active tiles
+4. Tap back to save
+
+Now you can quickly switch noise control modes from the Quick Settings panel.
+
+### Home Screen Widget
+
+LibrePods includes a battery status widget:
+
+1. Long-press on your home screen
+2. Tap **Widgets**
+3. Find **LibrePods**
+4. Drag the battery widget to your home screen
+5. Resize as needed
+
+### Customize Long-Press Actions
+
+Configure what happens when you long-press your AirPods:
+
+1. Open LibrePods
+2. Tap **Long Press Configuration**
+3. Choose actions for left and right AirPods:
+   - Toggle noise control
+   - Siri (requires Apple VendorID)
+   - Nothing
+   - Custom action
+
+## Verifying Installation
+
+To verify LibrePods is working correctly:
+
+<Steps>
+  <Step title="Check Xposed Module Status">
+    Open LSPosed Manager and verify LibrePods is:
+    - ✅ Enabled
+    - ✅ Active (green checkmark)
+    - ✅ No errors in logs
+  </Step>
+  
+  <Step title="Test Basic Features">
+    With your AirPods connected:
+    - Open LibrePods app
+    - Verify battery levels are shown
+    - Try switching noise control modes
+    - Test ear detection by removing an AirPod
+  </Step>
+  
+  <Step title="Check Debug Screen">
+    For advanced verification:
+    1. Open LibrePods
+    2. Tap the debug icon (if available)
+    3. Verify Bluetooth connection status
+    4. Check for any error messages
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="AirPods Not Detected">
+    **Symptoms**: App shows "No AirPods connected" even though they're paired
+    
+    **Solutions**:
+    1. Ensure Xposed module is enabled in LSPosed
+    2. Verify LSPosed scope includes System Framework and Bluetooth
+    3. Reboot your device
+    4. Try unpairing and re-pairing AirPods
+    5. Check LSPosed logs for errors
+  </Accordion>
+  
+  <Accordion title="Features Not Working">
+    **Symptoms**: App connects but features like noise control don't work
+    
+    **Solutions**:
+    1. Verify you're on Android 13 or higher
+    2. Check that LSPosed is active (green in Modules tab)
+    3. Grant all requested permissions
+    4. Enable "Act as Apple device" for premium features
+    5. Check if your device ROM is ColorOS/OxygenOS 16 (may have different requirements)
+  </Accordion>
+  
+  <Accordion title="App Crashes or Force Closes">
+    **Symptoms**: LibrePods crashes when opening or using certain features
+    
+    **Solutions**:
+    1. Clear app cache: Settings > Apps > LibrePods > Clear cache
+    2. Disable battery optimization for LibrePods
+    3. Check LSPosed logs for crash reports
+    4. Reinstall the app
+    5. Report the issue on GitHub with logs
+  </Accordion>
+  
+  <Accordion title="Ear Detection Not Working">
+    **Symptoms**: Music doesn't pause when removing AirPods
+    
+    **Solutions**:
+    1. Grant Accessibility Service permission
+    2. Enable ear detection in LibrePods settings
+    3. Ensure media is playing when testing
+    4. Check that no other apps are controlling media playback
+    5. Verify A2DP profile is connected in Bluetooth settings
+  </Accordion>
+  
+  <Accordion title="Battery Status Not Showing">
+    **Symptoms**: Battery levels show as unknown or 0%
+    
+    **Solutions**:
+    1. Wait a few minutes after connecting (battery info may take time)
+    2. Put AirPods in the case briefly, then take them out
+    3. Disconnect and reconnect Bluetooth
+    4. Check if AirPods firmware is up to date
+    5. Install as system app via Magisk module
+  </Accordion>
+  
+  <Accordion title="Android Auto-Reconnects to A2DP">
+    **Symptoms**: Phone keeps reconnecting to AirPods A2DP when both are out of ears
+    
+    **Explanation**: This is expected behavior. When you remove both AirPods, LibrePods disconnects the A2DP (audio) profile but keeps the Bluetooth connection active. Android may try to reconnect A2DP automatically.
+    
+    **Solution**: LibrePods will automatically disconnect A2DP again if it detects the AirPods are not in your ears.
+  </Accordion>
+  
+  <Accordion title="Name Change Not Applied">
+    **Symptoms**: AirPods name doesn't change after renaming in app
+    
+    **Solution**: Re-pair your AirPods with your phone. Bluetooth device naming on Android requires re-pairing to update the cached name.
+  </Accordion>
+</AccordionGroup>
+
+## Known Limitations
+
+<Warning>
+**Current Limitations**
+
+- **Android 12 and below**: Not supported due to Bluetooth API limitations
+- **Non-root devices**: Cannot use LibrePods (except limited features on ColorOS/OxygenOS 16)
+- **Recent firmware**: "Off listening mode" must be enabled to fully disable noise processing
+- **Device naming**: Requires re-pairing after changing AirPods name
+</Warning>
+
+## Getting Help
+
+If you encounter issues not covered here:
+
+<CardGroup cols={2}>
+  <Card title="GitHub Issues" icon="github" href="https://github.com/kavishdevar/librepods/issues">
+    Report bugs or request features
+  </Card>
+  
+  <Card title="Discussions" icon="comments" href="https://github.com/kavishdevar/librepods/discussions">
+    Ask questions and get community help
+  </Card>
+</CardGroup>
+
+<Note>
+**Development Status**: Development is paused until May 17th, 2026 (JEE Advanced). Issues and PRs may not receive immediate responses during this period.
+</Note>
+
+## Next Steps
+
+Now that LibrePods is installed:
+
+<CardGroup cols={2}>
+  <Card title="Explore Features" icon="stars" href="/introduction">
+    Learn about all available features
+  </Card>
+  
+  <Card title="Configure VendorID" icon="gear" href="/configuration/device-id">
+    Enable premium features like hearing aid
+  </Card>
+  
+  <Card title="Customize Settings" icon="sliders" href="/introduction">
+    Personalize your AirPods experience
+  </Card>
+  
+  <Card title="Device Compatibility" icon="mobile" href="/device-compatibility">
+    Check which features work with your AirPods
+  </Card>
+</CardGroup>

@@ -1,0 +1,309 @@
+---
+title: Building for Android
+description: Build the LibrePods Android application from source
+---
+
+## Prerequisites
+
+<Steps>
+  <Step title="Install Android Studio">
+    Download and install [Android Studio](https://developer.android.com/studio) (latest stable version recommended).
+  </Step>
+
+  <Step title="Install Java Development Kit">
+    Android Studio includes a JDK, but you can also install JDK 17 or later separately.
+    
+    ```bash
+    # Debian/Ubuntu
+    sudo apt install openjdk-17-jdk
+    
+    # Arch Linux
+    sudo pacman -S jdk17-openjdk
+    
+    # Fedora
+    sudo dnf install java-17-openjdk-devel
+    ```
+  </Step>
+
+  <Step title="Clone the Repository">
+    ```bash
+    git clone https://github.com/kavishdevar/librepods.git
+    cd librepods/android
+    ```
+  </Step>
+</Steps>
+
+## Build Configuration
+
+The Android app is configured with the following specifications:
+
+| Property | Value |
+|----------|-------|
+| **Namespace** | `me.kavishdevar.librepods` |
+| **Compile SDK** | 36 (Android 15) |
+| **Min SDK** | 33 (Android 13) |
+| **Target SDK** | 36 (Android 15) |
+| **Java Version** | 1.8 |
+| **Kotlin JVM Target** | 1.8 |
+
+<Note>
+Android 13+ is required due to Bluetooth Low Energy APIs and permission model changes.
+</Note>
+
+## Building with Android Studio
+
+<Steps>
+  <Step title="Open Project">
+    1. Launch Android Studio
+    2. Select **Open** from the welcome screen
+    3. Navigate to `librepods/android` and click **OK**
+    4. Wait for Gradle sync to complete
+  </Step>
+
+  <Step title="Configure Build Variant">
+    In the **Build Variants** panel (View → Tool Windows → Build Variants):
+    - **debug**: Development builds with debugging enabled
+    - **release**: Production builds with optimizations
+  </Step>
+
+  <Step title="Build the App">
+    **Option 1: Build APK**
+    - Build → Build Bundle(s) / APK(s) → Build APK(s)
+    - APK location: `android/app/build/outputs/apk/debug/app-debug.apk`
+    
+    **Option 2: Build AAB (for Play Store)**
+    - Build → Build Bundle(s) / APK(s) → Build Bundle(s)
+    - AAB location: `android/app/build/outputs/bundle/release/app-release.aab`
+  </Step>
+
+  <Step title="Install on Device">
+    **Via Android Studio:**
+    - Connect your Android device
+    - Click the **Run** button (green play icon)
+    - Select your device from the list
+    
+    **Via ADB:**
+    ```bash
+    adb install app/build/outputs/apk/debug/app-debug.apk
+    ```
+  </Step>
+</Steps>
+
+## Building from Command Line
+
+<CodeGroup>
+```bash Debug Build
+# Build debug APK
+./gradlew assembleDebug
+
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+```bash Release Build
+# Build release APK (unsigned)
+./gradlew assembleRelease
+
+# Output: android/app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+```bash Install Debug
+# Build and install debug build directly
+./gradlew installDebug
+```
+
+```bash Clean Build
+# Clean previous builds
+./gradlew clean
+
+# Clean and build
+./gradlew clean assembleDebug
+```
+</CodeGroup>
+
+<Note>
+Use `-j` flag with `nproc` to speed up builds with parallel execution:
+```bash
+./gradlew assembleDebug -j $(nproc)
+```
+</Note>
+
+## Build Variants
+
+### Debug Build
+
+**Features:**
+- Debugging symbols included
+- Not minified (easier to debug)
+- Debug backdrop library variant
+- Faster incremental builds
+
+**Use Case:** Development and testing
+
+### Release Build
+
+**Features:**
+- Optimized for production
+- ProGuard/R8 minification disabled (for now)
+- Release backdrop library variant
+- Smaller APK size
+
+**Use Case:** Distribution to users
+
+<Warning>
+Release builds must be signed before installation. Configure signing in `android/app/build.gradle.kts` under `signingConfigs`.
+</Warning>
+
+## Native Code Compilation
+
+The app includes native C++ code compiled via CMake:
+
+```kts
+externalNativeBuild {
+    cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+        version = "3.22.1"
+    }
+}
+```
+
+Native libraries are built automatically during the Gradle build process.
+
+## Dependencies
+
+Key dependencies defined in `build.gradle.kts`:
+
+| Dependency | Purpose |
+|------------|----------|
+| **androidx.compose.*** | Jetpack Compose UI framework |
+| **accompanist-permissions** | Runtime permission handling |
+| **hiddenapibypass** | Access to hidden Android APIs |
+| **aboutlibraries** | Open source license display |
+| **haze** | Blur effects for UI |
+| **libxposed-api-100.aar** | Xposed Framework integration |
+| **backdrop** | UI library (debug/release variants) |
+
+## Gradle Commands Reference
+
+<CodeGroup>
+```bash List Tasks
+# Show all available Gradle tasks
+./gradlew tasks
+```
+
+```bash Dependencies
+# Show dependency tree
+./gradlew app:dependencies
+```
+
+```bash Lint Check
+# Run lint analysis
+./gradlew lint
+```
+
+```bash Unit Tests
+# Run unit tests
+./gradlew test
+```
+
+```bash Bundle AAB
+# Build Android App Bundle for Play Store
+./gradlew bundleRelease
+```
+</CodeGroup>
+
+## Troubleshooting
+
+### Gradle Sync Failed
+
+**Issue:** Gradle sync fails with dependency resolution errors.
+
+**Solution:**
+```bash
+# Clear Gradle cache
+rm -rf ~/.gradle/caches
+
+# Invalidate Android Studio caches
+# File → Invalidate Caches / Restart
+
+# Retry sync
+./gradlew --refresh-dependencies
+```
+
+### CMake Build Errors
+
+**Issue:** Native code compilation fails.
+
+**Solution:**
+Ensure CMake 3.22.1 is installed:
+```bash
+# Install via SDK Manager in Android Studio
+# Tools → SDK Manager → SDK Tools → CMake
+```
+
+### AAR Not Found
+
+**Issue:** `libxposed-api-100.aar` or `backdrop-*.aar` not found.
+
+**Solution:**
+These files should be in `android/app/libs/`. Ensure you've cloned the complete repository:
+```bash
+git submodule update --init --recursive
+```
+
+### Build Too Slow
+
+**Optimization Tips:**
+
+1. Enable Gradle daemon (usually enabled by default):
+   ```properties
+   # gradle.properties
+   org.gradle.daemon=true
+   org.gradle.parallel=true
+   org.gradle.caching=true
+   ```
+
+2. Increase Gradle memory:
+   ```properties
+   # gradle.properties
+   org.gradle.jvmargs=-Xmx4096m -XX:+HeapDumpOnOutOfMemoryError
+   ```
+
+3. Use configuration cache:
+   ```bash
+   ./gradlew assembleDebug --configuration-cache
+   ```
+
+## Building for Different Architectures
+
+By default, the app builds for all ABIs. To build for specific architectures:
+
+```kts
+android {
+    defaultConfig {
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+}
+```
+
+<Note>
+Most modern Android devices use `arm64-v8a`. Including only this ABI reduces APK size significantly.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/development/architecture">
+    Understand the Android app architecture
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Contribute to Android development
+  </Card>
+  <Card title="Building Linux" icon="linux" href="/development/building-linux">
+    Build the Linux application
+  </Card>
+  <Card title="Protocol" icon="bluetooth" href="/protocol/proximity-pairing">
+    Learn about the BLE protocol
+  </Card>
+</CardGroup>

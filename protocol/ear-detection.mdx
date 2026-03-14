@@ -1,0 +1,201 @@
+---
+title: 'Ear Detection'
+description: 'Monitor and control in-ear detection status for automatic playback control'
+---
+
+## Overview
+
+Ear detection allows the AirPods to detect when they are inserted into or removed from the user's ears. This feature is commonly used to automatically pause playback when an earbud is removed and resume when reinserted.
+
+## Notification Packet Format
+
+When the ear detection status changes, the AirPods send a notification packet:
+
+```plaintext
+04 00 04 00 06 00 [primary pod] [secondary pod]
+```
+
+### Packet Structure
+
+<ResponseField name="Header" type="bytes">
+  Fixed header: `04 00 04 00 06 00`
+</ResponseField>
+
+<ResponseField name="Primary Pod Status" type="byte" required>
+  Status of the primary earbud (see status table below)
+</ResponseField>
+
+<ResponseField name="Secondary Pod Status" type="byte" required>
+  Status of the secondary earbud (see status table below)
+</ResponseField>
+
+### Pod Status Values
+
+| Status | Byte Value | Description |
+|--------|------------|-------------|
+| In Ear | `0x00` | Earbud is detected in user's ear |
+| Out of Ear | `0x01` | Earbud is removed from ear |
+| In Case | `0x02` | Earbud is in the charging case |
+
+## Primary vs Secondary Pod
+
+The AirPods designate one earbud as the "primary" pod, which typically handles the microphone for calls. When the primary pod is removed from the ear, the microphone switches to the other earbud, and that earbud becomes the new primary.
+
+<Note>
+  When a primary pod is removed, the AirPods automatically switch roles and send a new ear detection packet with the updated primary/secondary assignments.
+</Note>
+
+## Example Packets
+
+### Both Earbuds In Ear
+
+```plaintext
+04 00 04 00 06 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 06 00` | Ear detection header |
+| 7 | `0x00` | Primary pod: In ear |
+| 8 | `0x00` | Secondary pod: In ear |
+
+### Right Earbud Removed
+
+```plaintext
+04 00 04 00 06 00 00 01
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 06 00` | Ear detection header |
+| 7 | `0x00` | Primary pod: In ear |
+| 8 | `0x01` | Secondary pod: Out of ear |
+
+### Both Earbuds In Case
+
+```plaintext
+04 00 04 00 06 00 02 02
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 06 00` | Ear detection header |
+| 7 | `0x02` | Primary pod: In case |
+| 8 | `0x02` | Secondary pod: In case |
+
+### Left Earbud In Case, Right In Ear
+
+```plaintext
+04 00 04 00 06 00 00 02
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 06 00` | Ear detection header |
+| 7 | `0x00` | Primary pod: In ear (right became primary) |
+| 8 | `0x02` | Secondary pod: In case (left) |
+
+## Controlling Ear Detection
+
+You can enable or disable the ear detection feature using a control command:
+
+```plaintext
+04 00 04 00 09 00 0A [setting] 00 00 00
+```
+
+<ParamField path="Setting" type="byte" required>
+  Ear detection setting:
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ParamField>
+
+### Example: Enabling Ear Detection
+
+```plaintext
+04 00 04 00 09 00 0A 01 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 0A` | Ear detection control header |
+| 8 | `0x01` | Setting: Enabled |
+| 9-11 | `00 00 00` | Padding |
+
+### Example: Disabling Ear Detection
+
+```plaintext
+04 00 04 00 09 00 0A 02 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 0A` | Ear detection control header |
+| 8 | `0x02` | Setting: Disabled |
+| 9-11 | `00 00 00` | Padding |
+
+## Microphone Switching Behavior
+
+When ear detection is enabled, the AirPods automatically manage microphone switching:
+
+1. **Initial state**: One earbud (e.g., right) is designated as primary and handles the microphone
+2. **Primary removed**: When the primary earbud is removed from the ear:
+   - The secondary earbud becomes the new primary
+   - Microphone switches to the new primary
+   - A new ear detection packet is sent with updated roles
+3. **Primary reinserted**: The roles remain with the current primary unless both earbuds are removed and reinserted
+
+<Info>
+  The primary pod assignment is dynamic and changes based on which earbud remains in the ear during active use.
+</Info>
+
+## Common Use Cases
+
+### Automatic Pause/Resume
+
+Typical implementation for automatic playback control:
+
+1. Monitor ear detection notifications
+2. When any earbud transitions from "In Ear" (`0x00`) to "Out of Ear" (`0x01`):
+   - Pause audio playback
+3. When an earbud transitions from "Out of Ear" (`0x01`) to "In Ear" (`0x00`):
+   - Resume audio playback
+4. When both earbuds are "In Case" (`0x02`):
+   - Stop playback and disconnect (optional)
+
+### Single Earbud Usage
+
+When using only one earbud:
+
+```plaintext
+04 00 04 00 06 00 00 02
+```
+
+- Primary pod is in ear (`0x00`)
+- Secondary pod is in case (`0x02`)
+- Audio plays in mono through the single earbud
+
+## Receiving Notifications
+
+To receive ear detection notifications, you must first request notifications:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+After sending this packet, the AirPods will send ear detection updates whenever the status changes.
+
+## Implementation Notes
+
+<Warning>
+  The packet format only includes two positions (primary and secondary), not left and right. You must track which physical earbud (left/right) is assigned to each role if you need that information.
+</Warning>
+
+<Note>
+  Ear detection packets are event-driven and only sent when the status actually changes. You won't receive periodic updates if the status remains constant.
+</Note>
+
+## Related Commands
+
+- [Requesting Notifications](/protocol/notifications) - Enable ear detection updates
+- [Battery Status](/protocol/battery) - Often combined with ear detection for device status
+- [Microphone Mode](/protocol/control-commands) - Manual microphone selection

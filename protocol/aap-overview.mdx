@@ -1,0 +1,321 @@
+---
+title: 'AAP Packet Format'
+description: 'Detailed specification of AAP packet structure, handshake, and core operations'
+---
+
+# AAP Packet Format & Core Operations
+
+This page covers the detailed packet structure of the Apple Accessory Protocol (AAP) and the fundamental operations required for communication with AirPods.
+
+## Standard Packet Format
+
+Most AAP packets follow this standard structure:
+
+```plaintext
+04 00 04 00 [opcode (2 bytes, LE)] [payload data...]
+```
+
+### Header Fields
+
+| Offset | Length | Field Name        | Description                                    |
+|--------|--------|-------------------|------------------------------------------------|
+| 0      | 2      | Length Field      | Always `04 00` (4 in little-endian)           |
+| 2      | 2      | Protocol ID       | Always `04 00` (AAP identifier)               |
+| 4      | 2      | Opcode            | Command/notification type (little-endian)     |
+| 6      | varies | Payload           | Command-specific data                          |
+
+<Note>
+All multi-byte integers in AAP use **little-endian** byte order. For example, opcode `0x0009` is transmitted as `09 00`.
+</Note>
+
+### Packet Size
+
+Packet sizes vary by opcode:
+- **Control commands** (opcode `0x09`): Fixed 11 bytes total (4-byte header + 2-byte opcode + 5-byte payload)
+- **Notification packets**: Variable length depending on the notification type
+- **Special packets**: Variable length (rename, metadata, etc.)
+
+## Control Command Format (Opcode 0x09)
+
+Control commands use opcode `0x09` and have a fixed structure:
+
+```plaintext
+04 00 04 00 09 00 [identifier] [data1] [data2] [data3] [data4]
+```
+
+### Control Command Structure
+
+| Offset | Field        | Description                                      |
+|--------|--------------|--------------------------------------------------|
+| 0-5    | Header       | Standard AAP header with opcode `09 00`        |
+| 6      | Identifier   | Specific control function (see table below)     |
+| 7      | Data 1       | Primary data byte                                |
+| 8      | Data 2       | Secondary data byte (for per-bud settings)      |
+| 9      | Data 3       | Usually `00` (reserved)                          |
+| 10     | Data 4       | Usually `00` (reserved)                          |
+
+<Info>
+Unused data bytes are always set to `0x00`. In most commands, `data3` and `data4` are unused. The `data2` byte is typically used for per-earbud configuration or dual-state features.
+</Info>
+
+### Example: Changing Noise Control Mode
+
+To set the noise control mode to Transparency:
+
+```plaintext
+04 00 04 00 09 00 0D 03 00 00 00
+```
+
+Breakdown:
+- `04 00 04 00`: Standard header
+- `09 00`: Control command opcode
+- `0D`: Listening mode identifier
+- `03`: Transparency mode
+- `00 00 00`: Unused bytes
+
+## Essential Operations
+
+### 1. Handshake
+
+The handshake is **mandatory** and must be the first packet sent after establishing the L2CAP connection.
+
+```plaintext
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+```
+
+<Note>
+The handshake packet uses a different header format (`00 00 04 00`) unlike standard AAP packets. Without this handshake, AirPods will ignore all subsequent commands.
+</Note>
+
+**When to send**: Immediately after L2CAP connection on PSM `0x1001`
+
+**Expected response**: AirPods become responsive to subsequent commands (no explicit acknowledgment packet)
+
+### 2. Feature Enablement
+
+<Info>
+This packet is **required** for AirPods Pro 2 and AirPods 4 with ANC to enable advanced features.
+</Info>
+
+For AirPods Pro 2 and AirPods 4 with ANC, send this enablement packet after the handshake:
+
+```plaintext
+04 00 04 00 4D 00 FF 00 00 00 00 00 00 00
+```
+
+**Features enabled by this packet**:
+- Conversational Awareness during audio playback
+- Adaptive Transparency mode (full functionality)
+
+**Why it's needed**: Apple gates certain features behind specific OS versions and Apple Silicon devices. This packet bypasses those restrictions.
+
+<CodeGroup>
+
+```plaintext Handshake + Enablement
+# 1. Handshake (required for all models)
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+
+# 2. Feature enablement (AirPods Pro 2 / AirPods 4 ANC only)
+04 00 04 00 4D 00 FF 00 00 00 00 00 00 00
+```
+
+```python Python Example
+import socket
+
+# Establish L2CAP connection to PSM 0x1001
+# (Bluetooth socket setup omitted)
+
+# Send handshake
+handshake = bytes.fromhex('00000400010002000000000000000000')
+sock.send(handshake)
+
+# Send feature enablement (for Pro 2 / AirPods 4 ANC)
+enablement = bytes.fromhex('04000400 4D00 FF00000000000000')
+sock.send(enablement)
+```
+
+```javascript JavaScript Example
+// Establish L2CAP connection to PSM 0x1001
+// (Bluetooth setup omitted)
+
+// Send handshake
+const handshake = Buffer.from('00000400010002000000000000000000', 'hex');
+await socket.write(handshake);
+
+// Send feature enablement (for Pro 2 / AirPods 4 ANC)
+const enablement = Buffer.from('040004004D00FF00000000000000', 'hex');
+await socket.write(enablement);
+```
+
+</CodeGroup>
+
+### 3. Notification Request
+
+To receive notifications from AirPods (battery updates, ear detection, noise control changes, etc.), send a notification subscription request:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+Alternative (also works):
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+**Packet breakdown**:
+- `04 00 04 00`: Standard header
+- `0F 00`: Notification request opcode
+- `FF FF FE FF` or `FF FF FF FF`: Subscription mask (enable all notifications)
+
+**Notifications enabled**:
+- Battery status updates
+- Ear detection (in-ear, out-of-ear, in-case)
+- Noise control mode changes
+- Conversational awareness events
+- Device metadata
+- And more
+
+<Note>
+After sending this packet, the AirPods will immediately send several notification packets with the current state (battery, metadata, settings, etc.).
+</Note>
+
+### 4. Bidirectional Communication
+
+Many AAP packets are bidirectional, meaning the same packet format is used for both commands and responses.
+
+**Example: Noise Control Mode**
+
+Packet format:
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+**Host → AirPods** (Command):
+```plaintext
+04 00 04 00 09 00 0D 02 00 00 00  # Set to Noise Cancellation
+```
+
+**AirPods → Host** (Confirmation):
+```plaintext
+04 00 04 00 09 00 0D 02 00 00 00  # Confirming Noise Cancellation
+```
+
+The AirPods also send this notification when the mode is changed via physical button press (stem squeeze).
+
+<CodeGroup>
+
+```plaintext Off Mode
+04 00 04 00 09 00 0D 01 00 00 00
+```
+
+```plaintext Noise Cancellation
+04 00 04 00 09 00 0D 02 00 00 00
+```
+
+```plaintext Transparency
+04 00 04 00 09 00 0D 03 00 00 00
+```
+
+```plaintext Adaptive Transparency
+04 00 04 00 09 00 0D 04 00 00 00
+```
+
+</CodeGroup>
+
+## Complete Connection Sequence
+
+Here's the complete startup sequence for establishing an AAP connection:
+
+```plaintext
+# Step 1: Establish Bluetooth L2CAP connection to PSM 0x1001
+
+# Step 2: Send handshake (required for all models)
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+
+# Step 3: Send feature enablement (AirPods Pro 2 / AirPods 4 ANC only)
+04 00 04 00 4D 00 FF 00 00 00 00 00 00 00
+
+# Step 4: Request notifications
+04 00 04 00 0F 00 FF FF FF FF
+
+# Step 5: AirPods will respond with current state notifications
+# - Battery status
+# - Device metadata
+# - Conversational awareness state
+# - Current noise control mode
+# - etc.
+```
+
+<Info>
+**Best Practice**: Wait a short delay (50-100ms) between each packet to ensure the AirPods process them correctly. Some implementations may also work with back-to-back packets.
+</Info>
+
+## Common Notification Packets
+
+After requesting notifications, you'll receive packets from the AirPods. Here are the most common ones:
+
+### Battery Status (Opcode 0x04)
+
+```plaintext
+04 00 04 00 04 00 [count] ([component] 01 [level] [status] 01)...
+```
+
+Example:
+```plaintext
+04 00 04 00 04 00 03 02 01 64 02 01 04 01 63 01 01 08 01 11 02 01
+```
+
+This example shows:
+- **3 components** (count = `03`)
+- **Right** (`02`): 100% (`64`), Discharging (`02`)
+- **Left** (`04`): 99% (`63`), Charging (`01`)
+- **Case** (`08`): 17% (`11`), Discharging (`02`)
+
+### Ear Detection (Opcode 0x06)
+
+```plaintext
+04 00 04 00 06 00 [primary] [secondary]
+```
+
+Values:
+- `00`: In ear
+- `01`: Out of ear
+- `02`: In case
+
+### Noise Control Notification (Opcode 0x09, ID 0x0D)
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+Sent when noise control mode changes (either via command or physical button).
+
+### Conversational Awareness State (Opcode 0x09, ID 0x28)
+
+```plaintext
+04 00 04 00 09 00 28 [status] 00 00 00
+```
+
+Values:
+- `01`: CA enabled
+- `02`: CA disabled
+
+Sent once after notification request, not when CA state changes.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Control Commands" icon="sliders" href="/protocol/control-commands">
+    Explore all available control commands (opcode 0x09)
+  </Card>
+  <Card title="Notifications" icon="bell" href="/protocol/notifications">
+    Learn about all notification packet types
+  </Card>
+  <Card title="Battery Management" icon="battery-full" href="/protocol/battery">
+    Deep dive into battery status packets
+  </Card>
+  <Card title="Noise Control" icon="volume" href="/protocol/noise-control">
+    Master noise control mode switching
+  </Card>
+</CardGroup>

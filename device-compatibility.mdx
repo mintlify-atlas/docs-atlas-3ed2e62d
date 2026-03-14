@@ -1,0 +1,208 @@
+---
+title: Device Compatibility
+description: Check which AirPods models are supported by LibrePods and what features are available
+---
+
+LibrePods unlocks Apple's exclusive AirPods features on non-Apple devices. This page details which AirPods models are supported and what features you can expect.
+
+## Supported Devices
+
+LibrePods supports a wide range of AirPods models with varying levels of feature completeness:
+
+| Status | Device                | Support Level                                              |
+| ------ | --------------------- | ---------------------------------------------------------- |
+| ✅      | AirPods Pro (2nd Gen) | Fully supported and tested                                 |
+| ✅      | AirPods Pro (3rd Gen) | Fully supported (except heartrate monitoring)              |
+| ✅      | AirPods Max           | Fully supported (client shows unsupported features)        |
+| ⚠️      | Other AirPods models  | Basic features (battery status, ear detection) should work |
+
+<Note>
+Most features should work with any AirPods model. LibrePods is primarily tested with AirPods Pro 2nd Gen, but the protocol analysis suggests compatibility across the entire AirPods lineup.
+</Note>
+
+## Feature Compatibility Matrix
+
+The following table shows which features are available for each device category:
+
+### Core Features
+
+<AccordionGroup>
+  <Accordion title="AirPods Pro (2nd & 3rd Gen) - Full Feature Set">
+    #### Audio Features
+    - ✅ **Noise Control Modes**: Switch between Off, Transparency, Adaptive Transparency, and Noise Cancellation
+    - ✅ **Adaptive Transparency**: Reduces harsh environmental noise in real-time
+    - ✅ **Conversational Awareness**: Automatically lowers volume when you speak
+    - ✅ **Customize Transparency Mode**: Adjust amplification, balance, tone, conversation boost, and ambient noise reduction*
+    - ✅ **Loud Sound Reduction**: Protect your hearing from harmful sound levels
+
+    #### Smart Features
+    - ✅ **Ear Detection**: Auto play/pause when removing or inserting AirPods
+    - ✅ **Head Gestures**: Answer calls by nodding or shaking your head
+    - ✅ **Battery Status**: Accurate battery levels for left, right, and case
+    - ✅ **Multi-device Connectivity**: Connect to up to 2 devices simultaneously*
+
+    #### Accessibility & Health
+    - ✅ **Hearing Aid**: Full hearing aid support with audiogram configuration*
+    - ✅ **Accessibility Settings**: All Apple accessibility features available*
+    - ⚠️ **Heartrate Monitoring**: Only AirPods Pro 3rd Gen (coming soon)
+
+    #### Customization
+    - ✅ **Rename AirPods**: Change the device name
+    - ✅ **Long-press Actions**: Customize what happens when you press and hold
+    - ✅ **Off Listening Mode**: Complete audio passthrough without processing
+
+    <Note>
+    Features marked with an asterisk (*) require changing the VendorID to Apple's ID. See [VendorID Configuration](/configuration/device-id) for details.
+    </Note>
+  </Accordion>
+
+  <Accordion title="AirPods Max - Full Feature Set">
+    #### Audio Features
+    - ✅ **Noise Control Modes**: All modes supported
+    - ✅ **Adaptive Transparency**: Full support
+    - ✅ **Conversational Awareness**: Full support
+    - ✅ **Customize Transparency Mode**: Full support*
+
+    #### Smart Features
+    - ✅ **Ear Detection**: Full support (headset removal detection)
+    - ✅ **Battery Status**: Accurate battery reporting
+    - ✅ **Multi-device Connectivity**: Up to 2 devices*
+
+    #### Customization
+    - ✅ **Rename Device**: Change the AirPods Max name
+    - ✅ **Accessibility Settings**: All settings available*
+
+    <Warning>
+    The LibrePods client may show some features as "unsupported" in the UI, but they actually work. This is a known cosmetic issue being addressed.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Other AirPods Models - Basic Features">
+    #### Working Features
+    - ✅ **Battery Status**: Left, right, and case battery levels
+    - ✅ **Ear Detection**: Basic in-ear detection for auto play/pause
+    - ✅ **Rename AirPods**: Change device name
+    - ⚠️ **Noise Control**: May work depending on model (if supported by hardware)
+
+    #### Untested Features
+    - ⚠️ **Advanced Features**: Other features may work but have not been verified
+    - ⚠️ **Customizations**: Custom settings may be available depending on model
+
+    <Note>
+    If you have a different AirPods model and would like to help test compatibility, please [contribute to the project](https://github.com/kavishdevar/librepods) by reporting your experience.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## Platform-Specific Feature Support
+
+### Android
+
+All features listed above are available on Android, with the following requirements:
+
+- **Android Version**: Android 13 or higher required
+- **Root Access**: Required for most devices (see [Android Installation](/installation/android) for details)
+- **Xposed Framework**: Needed to work around Bluetooth stack limitations
+- **ColorOS/OxygenOS 16**: Some features work without root on these ROMs
+
+<Card title="Android Feature Support" icon="android">
+  Full feature parity with iOS, including hearing aid, multi-device connectivity, and all customization options.
+</Card>
+
+### Linux
+
+Linux support includes most features with some limitations:
+
+- **Noise Control Modes**: ✅ Fully supported
+- **Conversational Awareness**: ✅ Fully supported
+- **Battery Monitoring**: ✅ Fully supported
+- **Ear Detection**: ✅ Auto play/pause supported
+- **Hearing Aid**: ✅ Supported via separate Python script
+- **Seamless Handoff**: ✅ Works between Android and Linux
+- **GUI Application**: ⚠️ Legacy version available, new version in development
+
+<Card title="Linux Feature Support" icon="linux">
+  Core features fully supported. New Qt6-based GUI application currently in development for enhanced user experience.
+</Card>
+
+## Protocol Compatibility
+
+<Info>
+LibrePods is based on reverse engineering Apple's AAP (AirPods Audio Protocol). Analysis of the macOS Bluetooth stack suggests that the protocol is consistent across all AirPods models, which is why basic features should work universally.
+</Info>
+
+### Why Some Features Require VendorID Changes
+
+Certain premium features are locked behind Apple's VendorID check:
+
+- **Hearing Aid**: AirPods verify they're connected to an Apple device before enabling
+- **Multi-device Connectivity**: Requires appearing as an Apple device
+- **Advanced Transparency Customization**: Apple-exclusive feature requiring VendorID
+- **Accessibility Settings**: Full access requires Apple VendorID
+
+You can enable these features by changing your system's Bluetooth VendorID to Apple's. See the [VendorID Configuration guide](/configuration/device-id) for instructions.
+
+## Feature Limitations and Known Issues
+
+<Warning>
+**Firmware-Dependent Limitations**
+
+Recent AirPods firmware updates have introduced some changes:
+- You must enable "Off listening mode" to fully disable noise processing
+- Some devices may require re-pairing after changing VendorID
+- Renaming AirPods requires re-pairing on Android for the change to take effect
+</Warning>
+
+### Android-Specific Limitations
+
+1. **Bluetooth Stack Bug**: A [bug in Android's Bluetooth stack](https://issuetracker.google.com/issues/371713238) requires Xposed framework for full functionality
+2. **Android Version**: Versions below Android 13 are not supported due to technical limitations
+3. **ColorOS/OxygenOS 16 Exception**: These ROMs have fixed some issues, allowing limited functionality without root
+
+### Linux-Specific Limitations
+
+1. **Hearing Aid Configuration**: Requires a separate Python script (not integrated into main GUI yet)
+2. **QBluetooth Limitation**: Cannot connect via PSM (only UUID), which is why hearing aid uses a separate script
+3. **DeviceID Changes**: May require re-pairing AirPods after changing DeviceID to Apple's
+
+## Testing and Contributions
+
+LibrePods is primarily tested with AirPods Pro 2nd Generation. If you have other AirPods models:
+
+<Steps>
+  <Step title="Test Your Device">
+    Install LibrePods and test which features work with your specific AirPods model.
+  </Step>
+  
+  <Step title="Document Your Findings">
+    Note which features work, which don't, and any quirks or issues you encounter.
+  </Step>
+  
+  <Step title="Contribute Back">
+    [Open an issue](https://github.com/kavishdevar/librepods/issues) or pull request to help improve compatibility documentation.
+  </Step>
+</Steps>
+
+<Note>
+**Development Status**: Development is currently paused until May 17th, 2026 (JEE Advanced). PRs and issues may not receive immediate responses during this period.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Install on Android" icon="android" href="/installation/android">
+    Get started with LibrePods on your Android device
+  </Card>
+  
+  <Card title="Install on Linux" icon="linux" href="/installation/linux">
+    Build and run LibrePods on your Linux system
+  </Card>
+  
+  <Card title="Configure VendorID" icon="gear" href="/configuration/device-id">
+    Enable premium features by changing your VendorID
+  </Card>
+  
+  <Card title="View All Features" icon="list" href="/introduction">
+    Explore everything LibrePods can do
+  </Card>
+</CardGroup>

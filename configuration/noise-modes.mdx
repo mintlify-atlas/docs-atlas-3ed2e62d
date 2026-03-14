@@ -1,0 +1,177 @@
+---
+title: Noise Mode Configuration
+description: Configure which noise control modes appear in the long-press cycling menu
+---
+
+## Overview
+
+LibrePods allows you to customize which noise control modes are available when cycling through modes via the stem long-press. This is controlled through the **ListeningModeConfigs** control command, which uses a bitmask to enable or disable specific modes.
+
+## Available Modes
+
+AirPods Pro supports four noise control modes:
+
+<ParamField path="Off" type="0x01">
+  Disables all noise control processing
+</ParamField>
+
+<ParamField path="ANC" type="0x02">
+  Active Noise Cancellation - blocks external sounds
+</ParamField>
+
+<ParamField path="Transparency" type="0x04">
+  Allows external sounds to pass through naturally
+</ParamField>
+
+<ParamField path="Adaptive" type="0x08">
+  Adaptive Transparency - dynamically adjusts noise filtering based on environment
+</ParamField>
+
+## Bitmask Configuration
+
+The ListeningModeConfigs command (identifier `0x1A`) uses a single byte bitmask to control which modes are enabled. To enable multiple modes, add their values together.
+
+### Common Configurations
+
+<Tabs>
+  <Tab title="ANC + Transparency">
+    ```plaintext
+    04 00 04 00 09 00 1A 06 00 00 00
+    ```
+    Bitmask value: `0x06` (0x02 + 0x04)
+    
+    This is the default configuration for AirPods Pro, cycling between ANC and Transparency.
+  </Tab>
+  
+  <Tab title="All Modes">
+    ```plaintext
+    04 00 04 00 09 00 1A 0F 00 00 00
+    ```
+    Bitmask value: `0x0F` (0x01 + 0x02 + 0x04 + 0x08)
+    
+    Enables all four modes: Off, ANC, Transparency, and Adaptive.
+  </Tab>
+  
+  <Tab title="Off + ANC + Transparency">
+    ```plaintext
+    04 00 04 00 09 00 1A 07 00 00 00
+    ```
+    Bitmask value: `0x07` (0x01 + 0x02 + 0x04)
+    
+    Traditional three-mode setup without Adaptive Transparency.
+  </Tab>
+  
+  <Tab title="ANC + Adaptive">
+    ```plaintext
+    04 00 04 00 09 00 1A 0A 00 00 00
+    ```
+    Bitmask value: `0x0A` (0x02 + 0x08)
+    
+    Modern setup cycling between ANC and Adaptive Transparency.
+  </Tab>
+</Tabs>
+
+## Packet Structure
+
+All control commands follow the same structure:
+
+```plaintext
+04 00 04 00 09 00 [identifier] [data1] [data2] [data3] [data4]
+```
+
+<ParamField path="04 00 04 00" type="header">
+  AACP packet header (fixed)
+</ParamField>
+
+<ParamField path="09 00" type="opcode">
+  Control command opcode (little endian)
+</ParamField>
+
+<ParamField path="1A" type="identifier">
+  ListeningModeConfigs command identifier
+</ParamField>
+
+<ParamField path="data1" type="bitmask">
+  Bitmask value indicating enabled modes
+</ParamField>
+
+<ParamField path="data2-4" type="padding">
+  Always `00 00 00` (unused)
+</ParamField>
+
+## Platform-Specific Notes
+
+### Android
+
+On Android, you can configure noise modes through the LibrePods app settings:
+
+1. Open LibrePods app
+2. Navigate to **Settings** → **Noise Control**
+3. Select which modes to enable
+4. The app automatically sends the appropriate control command
+
+### Linux
+
+Linux users need to send the control command directly via L2CAP:
+
+<CodeGroup>
+```python Python
+import socket
+
+# Connect to AirPods L2CAP PSM 0x1001
+sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, socket.BTPROTO_L2CAP)
+sock.connect(("AA:BB:CC:DD:EE:FF", 0x1001))
+
+# Enable ANC + Transparency + Adaptive (0x0E = 0x02 + 0x04 + 0x08)
+packet = bytes([0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, 0x0E, 0x00, 0x00, 0x00])
+sock.send(packet)
+```
+
+```bash CLI
+echo -ne '\x04\x00\x04\x00\x09\x00\x1A\x0E\x00\x00\x00' | \
+  bluetoothctl send-l2cap AA:BB:CC:DD:EE:FF 0x1001
+```
+</CodeGroup>
+
+<Note>
+  Replace `AA:BB:CC:DD:EE:FF` with your AirPods' Bluetooth MAC address.
+</Note>
+
+## Important Considerations
+
+<Warning>
+  **Adaptive Transparency Requirements**: To use Adaptive Transparency (0x08), you must first send the feature enablement packet. See [Setup Guide](/introduction) for details.
+</Warning>
+
+<Note>
+  **"Off" Mode Restriction**: Recent AirPods firmware requires explicitly enabling the "Allow Off Option" setting (control command `0x34`) to cycle through Off mode. Without this, the Off bit (0x01) will be ignored.
+</Note>
+
+<Note>
+  **Persistent Configuration**: The noise mode configuration is not stored on the AirPods. You must resend this command each time you connect to maintain your preferred settings.
+</Note>
+
+## Calculating Custom Bitmasks
+
+To create your own combination:
+
+1. Start with `0x00`
+2. Add `0x01` if you want Off mode
+3. Add `0x02` if you want ANC
+4. Add `0x04` if you want Transparency
+5. Add `0x08` if you want Adaptive
+
+**Example**: For Off + Adaptive only:
+- Off: 0x01
+- Adaptive: 0x08
+- Total: 0x01 + 0x08 = **0x09**
+
+```plaintext
+04 00 04 00 09 00 1A 09 00 00 00
+```
+
+## Related Commands
+
+- [Long-Press Configuration](/configuration/long-press) - Configure what the stem long-press does
+- [Switching Modes](/features/noise-control) - How to switch between noise modes programmatically
+- [Adaptive Audio](/features/noise-control) - Configure Adaptive Transparency strength

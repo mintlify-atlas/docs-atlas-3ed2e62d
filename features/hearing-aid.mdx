@@ -1,0 +1,381 @@
+---
+title: Hearing Aid
+description: Configure your AirPods Pro as personalized hearing aids with audiogram support
+icon: ear-deaf
+---
+
+## Overview
+
+AirPods Pro (2nd & 3rd Gen) can function as clinical-grade hearing aids when properly configured with an audiogram. LibrePods allows you to set up and customize hearing aid features on non-Apple devices, including audiogram input, amplification adjustments, and audio processing customization.
+
+<Warning>
+  **This is not a hearing test.** You need an existing audiogram from a licensed audiologist or hearing test to configure hearing aid features properly. LibrePods provides the interface to apply these settings, but does not conduct hearing tests.
+</Warning>
+
+## Prerequisites
+
+### 1. Supported AirPods
+
+<Info>
+  Only **AirPods Pro (2nd Gen)** and **AirPods Pro (3rd Gen)** with USB-C support hearing aid features. This is a hardware limitation.
+</Info>
+
+### 2. Apple Device ID Requirement
+
+AirPods check the Bluetooth Device ID to verify the connected device is from Apple before enabling hearing aid features. You must spoof this ID:
+
+<Tabs>
+  <Tab title="Android">
+    Enable **"Act as Apple device"** in LibrePods settings.
+    
+    
+    
+    <Warning>
+      Enabling this setting may cause temporary disconnections as the AirPods expect certain Apple-specific behaviors. This is normal.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    Edit `/etc/bluetooth/main.conf` and add:
+    
+    ```conf
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    Restart Bluetooth service:
+    
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    You may need to re-pair your AirPods after this change.
+    
+    <Note>
+      After configuring hearing aid settings, you can change the DeviceID back to prevent potential connection issues.
+    </Note>
+  </Tab>
+</Tabs>
+
+### 3. Audiogram Data
+
+You need hearing threshold values (in dB HL) for 8 frequencies:
+
+- 250 Hz
+- 500 Hz  
+- 1 kHz
+- 2 kHz
+- 3 kHz
+- 4 kHz
+- 6 kHz
+- 8 kHz
+
+These values should come from a professional hearing test conducted by an audiologist.
+
+## Configuration
+
+### Enabling Hearing Aid
+
+Use control command `0x2C` to enable/disable hearing aid mode:
+
+```plaintext
+04 00 04 00 09 00 2C [enrolled] [enabled] 00 00
+```
+
+| Parameter | Values |
+|-----------|--------|
+| Enrolled | `0x01` = Yes, `0x02` = No |
+| Enabled | `0x01` = Yes, `0x02` = No |
+
+### Setting Audiogram (Headphone Accommodation)
+
+Audiogram values are set using the Headphone Accommodation packet:
+
+```plaintext
+04 00 04 00 53 00 84 00 02 02 [Phone] [Media]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+```
+
+| Data | Type | Values |
+|------|------|--------|
+| Phone | Byte | `0x01` = Enabled, `0x02` = Disabled |
+| Media | Byte | `0x01` = Enabled, `0x02` = Disabled |
+| EQ1-EQ8 | 16-bit Little Endian | 0-100 (derived from audiogram) |
+
+<Note>
+  The EQ values are repeated three times in the packet. This appears to be a protocol requirement.
+</Note>
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Full GUI Configuration
+    
+    LibrePods for Android provides a comprehensive hearing aid configuration interface:
+    
+    
+    
+    ### Features Available
+    
+    1. **Enable/Disable Hearing Aid**: Toggle in accessibility settings
+    2. **Audiogram Input**: Enter hearing test results for 8 frequencies
+    3. **Amplification Adjustments**: Fine-tune gain for left and right
+    4. **Balance Control**: Adjust left/right balance
+    5. **Tone Adjustment**: Customize tonal characteristics
+    6. **Conversation Boost**: Enhance speech frequencies
+    7. **Ambient Noise Reduction**: Control background noise filtering
+    
+    
+    
+    ### Taking a Hearing Test
+    
+    While LibrePods doesn't provide a hearing test, you can:
+    
+    
+    
+    1. Use a professional audiologist (recommended)
+    2. Use certified hearing test apps
+    3. Import existing audiogram results
+    
+    <Warning>
+      The app's hearing test screen is for reference only. For accurate results and safe listening levels, consult a licensed audiologist.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Command-Line Configuration
+    
+    Linux users must use the `hearing_aid.py` script for configuration:
+    
+    ```bash
+    cd linux
+    python3 hearing_aid.py
+    ```
+    
+    ### Features Available
+    
+    The script allows you to:
+    
+    1. Load current settings from AirPods
+    2. Set audiogram values (8 frequencies × 2 ears = 16 values)
+    3. Adjust amplification
+    4. Configure balance
+    5. Set tone preferences
+    6. Control ambient noise reduction
+    7. Adjust own voice amplification
+    8. Enable/disable conversation boost
+    
+    ### Why a Separate Script?
+    
+    QBluetooth doesn't support connecting via PSM (only UUID), so hearing aid configuration requires direct BlueZ calls. This functionality will be integrated into the main app in a future release.
+    
+    <Info>
+      The script handles automatic reconnection if AirPods disconnect during configuration.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Transparency Customization Integration
+
+Hearing aid features are closely integrated with [Transparency Customization](/features/transparency-customization). Settings are configured together using the transparency customization packet:
+
+```plaintext
+12 18 00 [enabled]
+<left bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+<repeat for right bud>
+```
+
+All values are IEEE 754 floats in little-endian format:
+
+| Setting | Range |
+|---------|-------|
+| Enabled | 0 or 1 |
+| EQ (8 values) | 0.0 to 100.0 |
+| Amplification | 0.0 to 2.0 |
+| Tone | 0.0 to 2.0 |
+| Conversation Boost | 0 or 1 |
+| Ambient Noise Reduction | 0.0 to 1.0 |
+
+<Warning>
+  You must send the Headphone Accommodation packet **after** the Transparency Customization packet for settings to apply properly.
+</Warning>
+
+## Adjustment Parameters
+
+<AccordionGroup>
+  <Accordion title="Amplification">
+    Controls overall volume boost applied to incoming audio.
+    
+    - **Range**: 0.0 to 2.0
+    - **Default**: 1.0 (no change)
+    - **0.0**: No amplification
+    - **2.0**: Maximum amplification (200%)
+    
+    Start with 1.0 and adjust based on comfort. Higher values may cause distortion at high volumes.
+  </Accordion>
+  
+  <Accordion title="Balance">
+    Adjusts relative volume between left and right AirPods.
+    
+    - Configure separately for each ear
+    - Useful if you have asymmetric hearing loss
+    - Combine with individual EQ settings for precise customization
+  </Accordion>
+  
+  <Accordion title="Tone">
+    Adjusts the tonal characteristics of amplified audio.
+    
+    - **Range**: 0.0 to 2.0
+    - **< 1.0**: Warmer, bass-emphasized sound
+    - **1.0**: Neutral
+    - **> 1.0**: Brighter, treble-emphasized sound
+    
+    People with high-frequency hearing loss often benefit from values > 1.0.
+  </Accordion>
+  
+  <Accordion title="Conversation Boost">
+    Enhances speech frequencies for better conversation clarity.
+    
+    - **Values**: 0 (disabled) or 1 (enabled)
+    - Amplifies 1-4 kHz range (primary speech frequencies)
+    - Helpful in noisy environments
+    - May make music sound unnatural
+  </Accordion>
+  
+  <Accordion title="Ambient Noise Reduction">
+    Reduces background noise while maintaining important sounds.
+    
+    - **Range**: 0.0 to 1.0
+    - **0.0**: No noise reduction
+    - **1.0**: Maximum noise reduction
+    - Works differently than ANC - targets steady background noise
+    - Helps reduce listening fatigue
+  </Accordion>
+</AccordionGroup>
+
+## Usage Tips
+
+<Steps>
+  <Step title="Start with Professional Results">
+    Use an audiogram from a licensed audiologist as your baseline. DIY tests may be inaccurate and potentially harmful.
+  </Step>
+  
+  <Step title="Configure Conservatively">
+    Start with moderate amplification (1.0-1.2) and increase gradually. Too much amplification can cause discomfort or damage.
+  </Step>
+  
+  <Step title="Test in Different Environments">
+    Try your settings in quiet rooms, noisy cafes, outdoor settings, etc. You may need different profiles for different situations.
+  </Step>
+  
+  <Step title="Fine-Tune Over Time">
+    Your ears need time to adjust. Make small changes and wait a few days before further adjustments.
+  </Step>
+  
+  <Step title="Regular Re-Testing">
+    Hearing changes over time. Get a new audiogram every 1-2 years and update your settings accordingly.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="AirPods disconnect frequently with hearing aid enabled">
+    This is common when spoofing the Apple Device ID. The AirPods expect certain Apple-specific packets.
+    
+    **Solutions:**
+    
+    1. **On Android**: This is expected behavior. The app handles reconnection automatically.
+    2. **On Linux**: After configuring settings, change DeviceID back to default:
+       ```bash
+       # Remove or comment out the DeviceID line in /etc/bluetooth/main.conf
+       sudo systemctl restart bluetooth
+       ```
+    3. Keep AirPods and device close together (< 5 meters)
+    4. Ensure AirPods firmware is up to date
+  </Accordion>
+  
+  <Accordion title="Settings don't seem to apply">
+    **Check this sequence:**
+    
+    1. Enable "Act as Apple device" / set DeviceID
+    2. Send transparency customization packet with EQ values
+    3. Send headphone accommodation packet
+    4. Enable hearing aid mode (command 0x2C)
+    5. Ensure Transparency mode is active (hearing aid only works in Transparency)
+    
+    Missing any step will prevent settings from applying.
+  </Accordion>
+  
+  <Accordion title="Audio sounds distorted or unnatural">
+    **Common causes:**
+    
+    1. **Too much amplification**: Reduce amplification value
+    2. **Extreme EQ settings**: Moderate your EQ curve
+    3. **Conversation Boost** enabled for music: Disable for music listening
+    4. **High ambient noise reduction**: Try lowering to 0.3-0.5
+    
+    Start with neutral settings (all 1.0 except Conversation Boost = 0) and adjust one parameter at a time.
+  </Accordion>
+  
+  <Accordion title="Audiogram values don't match app expectations">
+    Audiogram values from professionals are in **dB HL** (decibels Hearing Level). LibrePods expects values in a 0-100 range.
+    
+    **Conversion guide:**
+    - Normal hearing (0-25 dB HL): 0-25 in app
+    - Mild loss (26-40 dB HL): 26-40 in app  
+    - Moderate loss (41-55 dB HL): 41-55 in app
+    - Moderate-severe (56-70 dB HL): 56-70 in app
+    - Severe (71-90 dB HL): 71-90 in app
+    - Profound (>90 dB HL): 90-100 in app
+    
+    If your audiologist provides values in dB SPL or other units, ask them to convert to dB HL.
+  </Accordion>
+</AccordionGroup>
+
+## Important Safety Notes
+
+<Warning>
+  **Hearing Damage Risk**
+  
+  - Start with low amplification values
+  - Never use maximum amplification (2.0) for extended periods
+  - If you experience pain, ringing, or discomfort, reduce amplification immediately
+  - Take regular breaks (every 60-90 minutes)
+  - Do not use as a substitute for medical treatment
+</Warning>
+
+<Info>
+  **Medical Disclaimer**
+  
+  LibrePods is not a medical device. While AirPods Pro have clinical-grade hearing aid capabilities, this software is provided as-is for educational and accessibility purposes. Always consult with a licensed audiologist for hearing health concerns.
+</Info>
+
+## Device Compatibility
+
+| Device | Hearing Aid Support |
+|--------|--------------------|
+| AirPods Pro (2nd Gen, USB-C) | ✅ Fully supported |
+| AirPods Pro (3rd Gen) | ✅ Fully supported |
+| AirPods Pro (2nd Gen, Lightning) | ⚠️ May work (untested) |
+| AirPods Max | ❌ Not supported |
+| All other AirPods | ❌ No hardware support |
+
+## Related Features
+
+- **[Transparency Customization](/features/transparency-customization)**: Shares the same configuration packet
+- **[Noise Control](/features/noise-control)**: Must be in Transparency mode for hearing aid to work
+- **[Conversational Awareness](/features/conversational-awareness)**: Complements hearing aid for conversations
+
+## Additional Resources
+
+- [Hearing Aid Generic Config](https://github.com/kavishdevar/librepods) - Control command 0x3D
+- [Audiogram Gist](https://gist.github.com/rithvikvibhu/45e24bbe5ade30125f152383daf07016) - Technical details by @rithvikvibhu
+- [AAP Protocol Definition](https://github.com/tyalie/AAP-Protocol-Defintion) - By @tyalie

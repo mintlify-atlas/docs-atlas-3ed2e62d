@@ -1,0 +1,401 @@
+---
+title: Transparency Customization
+description: Fine-tune transparency mode with amplification, tone, and ambient noise reduction
+icon: sliders
+---
+
+## Overview
+
+Transparency Customization allows you to fine-tune how outside sounds are processed when using Transparency mode. Adjust amplification, tone, conversation boost, and ambient noise reduction to create the perfect listening experience for your environment.
+
+<Info>
+  This feature is only available on **AirPods Pro (2nd & 3rd Gen)** with USB-C. It requires spoofing the Apple Device ID.
+</Info>
+
+## Prerequisites
+
+### Apple Device ID Requirement
+
+Like [Hearing Aid](/features/hearing-aid) features, transparency customization requires the Apple Device ID:
+
+<Tabs>
+  <Tab title="Android">
+    Enable **"Act as Apple device"** in LibrePods settings.
+    
+    <Warning>
+      Root with Xposed is required on most Android devices. ColorOS/OxygenOS 16 users need root only for transparency customization.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    Edit `/etc/bluetooth/main.conf` and add:
+    
+    ```conf
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    Restart Bluetooth:
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    You may need to re-pair your AirPods.
+  </Tab>
+</Tabs>
+
+## Configuration Packet
+
+Transparency customization uses a complex packet format with IEEE 754 floats:
+
+```plaintext
+12 18 00 [enabled]
+<left bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+<repeat for right bud>
+```
+
+All values are **IEEE 754 32-bit floats in little-endian format**.
+
+| Setting | Type | Range |
+|---------|------|-------|
+| Enabled | Float | 0.0 or 1.0 |
+| EQ (8 bands) | Float | 0.0 to 100.0 |
+| Amplification | Float | 0.0 to 2.0 |
+| Tone | Float | 0.0 to 2.0 |
+| Conversation Boost | Float | 0.0 or 1.0 |
+| Ambient Noise Reduction | Float | 0.0 to 1.0 |
+
+<Note>
+  Settings are configured **independently** for left and right AirPods, allowing asymmetric customization for users with different hearing profiles in each ear.
+</Note>
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### GUI Configuration
+    
+    Navigate to **Accessibility** → **Customize Transparency Mode** in LibrePods.
+    
+    
+    
+    
+    
+    ### Available Controls
+    
+    1. **Enable/Disable**: Toggle custom transparency processing
+    2. **Amplification Slider**: Adjust overall volume boost (0.0 - 2.0)
+    3. **Tone Control**: Adjust tonal characteristics (0.0 - 2.0)
+    4. **Conversation Boost**: Toggle speech frequency enhancement
+    5. **Ambient Noise Reduction**: Reduce background noise (0.0 - 1.0)
+    6. **EQ Controls**: Fine-tune 8 frequency bands (0 - 100)
+    7. **Balance**: Adjust left/right balance
+    
+    ### Per-Ear Configuration
+    
+    You can configure left and right AirPods separately:
+    - Tap "Left" or "Right" to switch between buds
+    - Adjust settings independently
+    - Useful for asymmetric hearing or preferences
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Script-Based Configuration
+    
+    Use the `hearing_aid.py` script (also handles transparency customization):
+    
+    ```bash
+    cd linux
+    python3 hearing_aid.py
+    ```
+    
+    The script provides interactive prompts for:
+    - Enabling/disabling customization
+    - Setting amplification levels
+    - Adjusting tone
+    - Configuring conversation boost
+    - Setting ambient noise reduction
+    - EQ band adjustments
+    
+    <Info>
+      Transparency customization and hearing aid features use the same configuration packet, so both are managed through this script.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Adjustment Parameters
+
+<AccordionGroup>
+  <Accordion title="Amplification">
+    Controls how much outside sound is amplified in Transparency mode.
+    
+    **Range**: 0.0 to 2.0
+    
+    - **0.0**: No amplification (muted transparency)
+    - **1.0**: Natural sound level (default)
+    - **2.0**: Maximum amplification (200%)
+    
+    **Use cases:**
+    - **< 1.0**: Reduce environmental awareness in loud places
+    - **1.0-1.3**: Normal transparency
+    - **> 1.3**: Amplify quiet sounds (conversations, nature)
+    
+    <Warning>
+      High amplification (> 1.5) in loud environments can be uncomfortable or damaging. Use cautiously.
+    </Warning>
+  </Accordion>
+  
+  <Accordion title="Tone">
+    Adjusts the tonal balance of transparency audio.
+    
+    **Range**: 0.0 to 2.0
+    
+    - **< 1.0**: Warmer, bass-emphasized
+    - **1.0**: Neutral (default)
+    - **> 1.0**: Brighter, treble-emphasized
+    
+    **Use cases:**
+    - **< 1.0**: Reduce harshness of high-pitched sounds (traffic, machinery)
+    - **> 1.0**: Enhance speech clarity and detail
+  </Accordion>
+  
+  <Accordion title="Conversation Boost">
+    Specifically amplifies speech frequencies (1-4 kHz) for better conversation clarity.
+    
+    **Values**: 0 (disabled) or 1 (enabled)
+    
+    **When enabled:**
+    - Voices are clearer and more prominent
+    - Background noise is relatively reduced
+    - Music may sound unnatural
+    
+    **Best for:**
+    - Busy restaurants or cafes
+    - Meetings in noisy environments
+    - Anyone with high-frequency hearing loss
+    
+    **Not recommended for:**
+    - Music listening
+    - Quiet environments (can sound unnatural)
+  </Accordion>
+  
+  <Accordion title="Ambient Noise Reduction">
+    Reduces steady background noise while preserving important sounds.
+    
+    **Range**: 0.0 to 1.0
+    
+    - **0.0**: No reduction (all sounds pass through)
+    - **0.5**: Moderate reduction (balanced)
+    - **1.0**: Maximum reduction (only important sounds)
+    
+    **How it works:**
+    - Uses adaptive filtering to identify steady-state noise
+    - Preserves transient sounds (speech, alerts, impacts)
+    - Different from ANC - works in Transparency mode
+    
+    **Use cases:**
+    - **0.0-0.3**: Minimal processing, natural sound
+    - **0.3-0.7**: Reduce HVAC, traffic, crowd noise
+    - **0.7-1.0**: Maximum noise reduction for focus
+  </Accordion>
+  
+  <Accordion title="EQ (8 Bands)">
+    Precise frequency control across 8 bands, likely corresponding to:
+    
+    1. 250 Hz (Low bass)
+    2. 500 Hz (Bass)
+    3. 1 kHz (Low midrange)
+    4. 2 kHz (Midrange - speech)
+    5. 3 kHz (High midrange - speech)
+    6. 4 kHz (Presence)
+    7. 6 kHz (Brilliance)
+    8. 8 kHz (Air)
+    
+    **Range**: 0 to 100 per band
+    
+    **Tips:**
+    - Start with all bands at 50 (neutral)
+    - Adjust one band at a time
+    - Boost speech frequencies (2-4 kHz) for conversation clarity
+    - Reduce low frequencies (250-500 Hz) to minimize rumble
+    
+    <Note>
+      EQ values in transparency customization are shared with hearing aid configuration. Changes to one affect the other.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## Usage Scenarios
+
+<CardGroup cols={2}>
+  <Card title="Coffee Shop" icon="mug-hot">
+    - Amplification: 1.1-1.3
+    - Conversation Boost: Enabled
+    - Ambient Noise Reduction: 0.4-0.6
+    - Tone: 1.1-1.2 (clearer voices)
+  </Card>
+  
+  <Card title="Gym" icon="dumbbell">
+    - Amplification: 0.7-0.9
+    - Conversation Boost: Disabled
+    - Ambient Noise Reduction: 0.6-0.8
+    - Tone: 0.8-1.0 (reduce harsh sounds)
+  </Card>
+  
+  <Card title="Office" icon="building">
+    - Amplification: 1.0-1.2
+    - Conversation Boost: Enabled
+    - Ambient Noise Reduction: 0.3-0.5
+    - Tone: 1.0 (neutral)
+  </Card>
+  
+  <Card title="Nature Walk" icon="tree">
+    - Amplification: 1.2-1.5
+    - Conversation Boost: Disabled
+    - Ambient Noise Reduction: 0.0-0.2
+    - Tone: 1.1-1.3 (enhance detail)
+  </Card>
+</CardGroup>
+
+## Interaction with Headphone Accommodation
+
+<Warning>
+  After sending the Transparency Customization packet, you **must** also send the [Headphone Accommodation packet](/features/hearing-aid#setting-audiogram-headphone-accommodation) for settings to apply properly.
+</Warning>
+
+The headphone accommodation packet format:
+
+```plaintext
+04 00 04 00 53 00 84 00 02 02 [Phone] [Media]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+(repeated 3 times)
+```
+
+LibrePods handles this automatically when you adjust settings through the app or script.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Settings don't apply">
+    **Check this sequence:**
+    
+    1. Enable "Act as Apple device" / set DeviceID to `004C:0000:0000`
+    2. Pair/reconnect AirPods
+    3. Send transparency customization packet
+    4. Send headphone accommodation packet
+    5. Switch to Transparency mode
+    
+    **Common issues:**
+    - Missing Device ID configuration
+    - Not in Transparency mode (settings only apply in Transparency)
+    - Packets sent in wrong order
+  </Accordion>
+  
+  <Accordion title="AirPods disconnect after enabling">
+    This is expected behavior when spoofing Apple Device ID. The AirPods expect certain Apple-specific packets that LibrePods may not fully implement.
+    
+    **Solutions:**
+    
+    **Android**: The app handles reconnection automatically. Short disconnects are normal.
+    
+    **Linux**: After configuring settings, revert DeviceID to default:
+    ```bash
+    # Comment out DeviceID line in /etc/bluetooth/main.conf
+    sudo systemctl restart bluetooth
+    ```
+    
+    Your custom settings will persist even after reverting the Device ID.
+  </Accordion>
+  
+  <Accordion title="Sounds unnatural or distorted">
+    **Likely causes:**
+    
+    1. **Too much amplification**: Try 1.0-1.2 range
+    2. **Extreme tone settings**: Keep close to 1.0
+    3. **Conversation Boost** on for music: Disable for music
+    4. **High noise reduction**: Lower to 0.3-0.5
+    
+    **Reset to defaults:**
+    - Amplification: 1.0
+    - Tone: 1.0
+    - Conversation Boost: 0
+    - Ambient Noise Reduction: 0.3
+    - All EQ bands: 50
+  </Accordion>
+  
+  <Accordion title="Different settings for left and right don't work">
+    Ensure you're sending separate configuration blocks for each bud in the packet. The format is:
+    
+    ```plaintext
+    [enabled] [left config...] [right config...]
+    ```
+    
+    Both configurations must be present even if identical.
+  </Accordion>
+</AccordionGroup>
+
+## Tips for Best Results
+
+<Steps>
+  <Step title="Start Neutral">
+    Begin with all settings at their neutral values (1.0 for amplification/tone, 0.3 for noise reduction, 50 for EQ).
+  </Step>
+  
+  <Step title="Adjust One at a Time">
+    Change only one parameter, test it, then move to the next. This helps identify what each setting does.
+  </Step>
+  
+  <Step title="Test in Target Environment">
+    Configure settings in the environment where you'll use them (coffee shop, office, etc.).
+  </Step>
+  
+  <Step title="Save Profiles">
+    Keep notes of settings that work well for different scenarios. LibrePods doesn't currently support saving profiles.
+  </Step>
+  
+  <Step title="Fine-Tune Over Time">
+    Your preferences may change as you get used to transparency mode. Revisit settings after a week or two.
+  </Step>
+</Steps>
+
+## Device Compatibility
+
+| Device | Transparency Customization |
+|--------|---------------------------|
+| AirPods Pro (2nd Gen, USB-C) | ✅ Fully supported |
+| AirPods Pro (3rd Gen) | ✅ Fully supported |
+| AirPods Pro (2nd Gen, Lightning) | ⚠️ May work (untested) |
+| AirPods Max | ❌ Not supported |
+| All other AirPods | ❌ No hardware support |
+
+<Warning>
+  This feature requires the H2 chip found in AirPods Pro 2/3. Older models don't have the necessary audio processing hardware.
+</Warning>
+
+## Related Features
+
+- **[Hearing Aid](/features/hearing-aid)**: Uses the same configuration packet and EQ values
+- **[Noise Control](/features/noise-control)**: Must be in Transparency mode for customization to apply
+- **[Adaptive Transparency](/features/noise-control#adaptive-transparency)**: Can be combined with customization
+- **[Conversational Awareness](/features/conversational-awareness)**: Works alongside transparency settings
+
+## Advanced: Control Commands
+
+Related control commands:
+
+- **0x33**: Hearing Assist Config (enable/disable)
+  ```plaintext
+  04 00 04 00 09 00 33 [enabled] 00 00 00
+  ```
+  Values: `0x01` = enabled, `0x02` = disabled
+
+- **0x3D**: Hearing Aid Generic Config
+  ```plaintext
+  04 00 04 00 09 00 3D [setting] 00 00 00
+  ```
+
+These commands work in conjunction with the transparency customization packet for full configuration.

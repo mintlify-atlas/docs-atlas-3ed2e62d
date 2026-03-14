@@ -1,0 +1,194 @@
+---
+title: Noise Control Modes
+description: Switch between noise control modes on your AirPods from non-Apple devices
+icon: wave-pulse
+---
+
+## Overview
+
+LibrePods allows you to easily switch between noise control modes without having to reach for your AirPods to long press. Control Active Noise Cancellation (ANC), Transparency, Adaptive Transparency, and Off modes directly from your Android or Linux device.
+
+## Available Modes
+
+<CardGroup cols={2}>
+  <Card title="Active Noise Cancellation" icon="volume-xmark">
+    Blocks out external noise for an immersive listening experience
+  </Card>
+  <Card title="Transparency" icon="ear-listen">
+    Lets outside sound in so you can hear your surroundings
+  </Card>
+  <Card title="Adaptive Transparency" icon="waveform">
+    Automatically adjusts noise reduction based on your environment
+  </Card>
+  <Card title="Off" icon="circle">
+    No noise control processing applied
+  </Card>
+</CardGroup>
+
+## How It Works
+
+LibrePods uses the AAP (Apple Accessory Protocol) to send control commands to your AirPods over L2CAP Bluetooth. The noise control mode is changed using opcode `0x0D` with the following packet format:
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+| Mode | Byte Value |
+|------|------------|
+| Off | `0x01` |
+| Noise Cancellation | `0x02` |
+| Transparency | `0x03` |
+| Adaptive Transparency | `0x04` |
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Quick Access
+    
+    On Android, you have multiple ways to switch noise control modes:
+    
+    - **Quick Settings Tile**: Add the LibrePods tile to your Quick Settings for one-tap mode switching
+    - **Notification Controls**: Use the persistent notification for quick access
+    - **In-App Controls**: Open the app for full control and customization
+    - **Widget**: Add the home screen widget for at-a-glance control
+    
+    
+    
+    ### Configuration
+    
+    Navigate to **Settings** in the LibrePods app to customize which modes are available when long-pressing your AirPods stem.
+    
+    
+    
+    <Warning>
+      **Root Requirement**: Most Android devices require root with Xposed to use LibrePods. This is due to a [bug in the Android Bluetooth stack](https://issuetracker.google.com/issues/371713238).
+      
+      Exception: ColorOS/OxygenOS 16 users don't need root for noise control features.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Access Methods
+    
+    On Linux, you can control noise control modes through:
+    
+    - **System Tray**: Right-click the LibrePods tray icon to access the control menu
+    - **Main Application**: Open the full GUI for detailed controls
+    
+    <img src="https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28" alt="LibrePods Linux" />
+    
+    ### Prerequisites
+    
+    - Qt6 packages (qt6-base, qt6-connectivity, qt6-multimedia)
+    - Active Bluetooth connection to your AirPods
+    
+    See the [Linux installation guide](/installation/linux) for detailed setup instructions.
+  </Tab>
+</Tabs>
+
+## Adaptive Transparency
+
+<Info>
+  Adaptive Transparency is only available on AirPods Pro (2nd & 3rd Gen) and AirPods 4 with ANC.
+</Info>
+
+Adaptive Transparency requires enabling advanced features by sending a special packet:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+Without this packet, if you try to set Adaptive Transparency mode, the AirPods will respond with a different mode (typically ANC).
+
+### Adaptive Audio Noise Control
+
+You can fine-tune how much noise is filtered in Adaptive mode using the Auto ANC Strength setting (opcode `0x2E`):
+
+```plaintext
+04 00 04 00 09 00 2E [level] 00 00 00
+```
+
+- **Level range**: 0-100
+- **0**: Maximum noise allowed (minimum filtering)
+- **100**: Maximum noise filtering
+
+<Note>
+  On Apple devices, you only get 3 preset levels (More Noise, Balanced, Less Noise). With LibrePods, you can set any value from 0-100 for precise control.
+</Note>
+
+## Stem Long Press Configuration
+
+Customize what happens when you long-press the AirPods stem using opcode `0x16`:
+
+```plaintext
+04 00 04 00 09 00 16 [right] [left] 00 00
+```
+
+| Action | Byte Value |
+|--------|------------|
+| Noise Control | `0x01` |
+| Siri | `0x05` |
+
+
+
+## Listening Mode Configurations
+
+Configure which modes are available when cycling through with stem long press using opcode `0x1A`:
+
+```plaintext
+04 00 04 00 09 00 1A [bitmask] 00 00 00
+```
+
+The bitmask is calculated by adding these values:
+- Off mode: `0x01`
+- ANC: `0x02`
+- Transparency: `0x04`
+- Adaptive: `0x08`
+
+For example, to enable ANC + Transparency + Adaptive: `0x02 + 0x04 + 0x08 = 0x0E`
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Adaptive Transparency not working">
+    Make sure the feature enablement packet has been sent after connecting to your AirPods:
+    
+    ```plaintext
+    04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+    ```
+    
+    This packet must be sent before you can use Adaptive Transparency mode.
+  </Accordion>
+  
+  <Accordion title="Can't switch to Off mode">
+    Due to recent firmware updates, you may need to enable "Allow Off listening mode" in your settings (opcode `0x34`):
+    
+    ```plaintext
+    04 00 04 00 09 00 34 01 00 00 00
+    ```
+    
+    This is required because in Off mode, loud sound reduction is disabled.
+  </Accordion>
+  
+  <Accordion title="Mode switches but AirPods don't respond">
+    1. Make sure you've sent the handshake packet after connecting
+    2. Verify you've requested notifications with the appropriate packet
+    3. Check that your AirPods are charged and within Bluetooth range
+    4. Try disconnecting and reconnecting your AirPods
+  </Accordion>
+</AccordionGroup>
+
+## Device Compatibility
+
+| Device | Support Level |
+|--------|---------------|
+| AirPods Pro (2nd Gen) | Fully supported (all modes) |
+| AirPods Pro (3rd Gen) | Fully supported (all modes) |
+| AirPods Max | Fully supported |
+| AirPods 4 with ANC | Supported (Adaptive mode) |
+| Other AirPods models | ANC + Transparency only |
+
+<Note>
+  All noise control features work the same way across Android and Linux platforms.
+</Note>

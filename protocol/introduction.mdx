@@ -1,0 +1,140 @@
+---
+title: 'Protocol Introduction'
+description: 'Introduction to the Apple Accessory Protocol (AAP) used by AirPods'
+---
+
+# Apple Accessory Protocol (AAP)
+
+The Apple Accessory Protocol (AAP) is the proprietary communication protocol used by Apple's AirPods and related accessories to communicate with host devices. This protocol enables control of features like noise cancellation, battery monitoring, ear detection, and more.
+
+## Protocol Layer: L2CAP
+
+AAP operates on top of the Bluetooth L2CAP (Logical Link Control and Adaptation Protocol) layer, using a specific Protocol/Service Multiplexer (PSM) value:
+
+- **PSM**: `0x1001` (decimal: 4097)
+
+This PSM value uniquely identifies AAP traffic over Bluetooth connections. When establishing a connection to AirPods, clients must connect to this L2CAP PSM to send and receive AAP packets.
+
+<Info>
+L2CAP provides connection-oriented and connectionless data services to upper layer protocols with protocol multiplexing capability, segmentation and reassembly operation, and group abstractions.
+</Info>
+
+## Packet Structure Overview
+
+AAP packets follow a consistent structure that makes them easy to parse and construct. All AAP control packets begin with a common header:
+
+```plaintext
+04 00 04 00 [opcode] [data...]
+```
+
+### Header Breakdown
+
+| Bytes   | Description              | Value           |
+|---------|--------------------------|------------------|
+| 0-1     | L2CAP Length (LE)       | `04 00` (4 bytes)|
+| 2-3     | Reserved/Protocol ID    | `04 00`          |
+| 4-5     | Opcode (LE)             | Varies by packet |
+| 6+      | Payload Data            | Varies by opcode |
+
+<Note>
+All multi-byte values in AAP packets use **little-endian** byte order.
+</Note>
+
+### Common Opcodes
+
+The opcode (2-byte little-endian integer) determines the purpose of the packet:
+
+- **`04 00`**: Battery status notifications
+- **`06 00`**: Ear detection status
+- **`09 00`**: Control commands (noise control, settings, etc.)
+- **`0F 00`**: Notification subscription request
+- **`1A 00`**: Device rename
+- **`1D 00`**: Device metadata
+- **`4B 00`**: Conversational awareness
+- **`4D 00`**: Feature enablement
+
+## Connection Lifecycle
+
+When connecting to AirPods, a specific sequence must be followed:
+
+### 1. Establish L2CAP Connection
+
+Connect to PSM `0x1001` over the Bluetooth link.
+
+### 2. Send Handshake Packet
+
+The handshake packet **must** be sent immediately after connection establishment. Without this packet, AirPods will not respond to any subsequent commands.
+
+```plaintext
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+```
+
+<Note>
+The handshake packet uses a different header format (`00 00 04 00`) compared to standard AAP packets. This packet is required to establish a valid AAP session.
+</Note>
+
+### 3. Enable Advanced Features (AirPods Pro 2 / AirPods 4 ANC)
+
+For newer AirPods models with advanced features, send this enablement packet:
+
+```plaintext
+04 00 04 00 4D 00 FF 00 00 00 00 00 00 00
+```
+
+This packet enables:
+- Conversational Awareness (when audio is playing)
+- Adaptive Transparency mode
+
+<Info>
+Apple restricts certain features based on OS version and device type. This packet bypasses those restrictions, enabling full functionality on non-Apple platforms.
+</Info>
+
+### 4. Request Notifications
+
+To receive real-time updates from the AirPods (battery, ear detection, noise control changes, etc.), send a notification subscription request:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+Or alternatively:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+After sending this packet, the AirPods will begin sending notification packets for various state changes.
+
+## Packet Direction
+
+AAP is a bidirectional protocol:
+
+- **Host → AirPods**: Commands to change settings (noise control, rename, etc.)
+- **AirPods → Host**: Status notifications (battery, ear detection, conversational awareness, etc.)
+
+Some packets use the same format for both directions. For example, the noise control packet (`04 00 04 00 09 00 0D [mode] 00 00 00`) can be:
+- Sent by the host to **change** the mode
+- Sent by the AirPods to **confirm** the mode change
+
+## Protocol Versions
+
+<Note>
+The protocol definitions in this documentation are based on **AirPods Pro 2 (USB-C)** with firmware version **7A305**. Some features and packets may vary across different AirPods models and firmware versions.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="AAP Packet Format" icon="code" href="/protocol/aap-overview">
+    Deep dive into packet structure and common operations
+  </Card>
+  <Card title="Control Commands" icon="sliders" href="/protocol/control-commands">
+    Learn about the control command system (opcode 0x09)
+  </Card>
+  <Card title="Notifications" icon="bell" href="/protocol/notifications">
+    Understand notification packets from AirPods
+  </Card>
+  <Card title="Advanced Features" icon="wand-magic-sparkles" href="/protocol/aap-overview">
+    Explore head tracking, accessibility, and more
+  </Card>
+</CardGroup>

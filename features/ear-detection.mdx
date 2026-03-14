@@ -1,0 +1,232 @@
+---
+title: Ear Detection
+description: Automatic play/pause when you insert or remove your AirPods
+icon: ear
+---
+
+## Overview
+
+Ear detection automatically controls your music playback based on whether your AirPods are in your ears. When you remove one or both AirPods, your music pauses. Put them back in, and playback resumes. On Android, LibrePods can even switch audio to your phone speaker when you take both AirPods out.
+
+## How It Works
+
+Your AirPods continuously send ear detection status updates via the AAP protocol. LibrePods listens for these notifications and takes appropriate actions based on the state changes.
+
+### Packet Format
+
+Ear detection notifications use the following format:
+
+```plaintext
+04 00 04 00 06 00 [primary pod] [secondary pod]
+```
+
+| Pod Status | Byte Value |
+|------------|------------|
+| In Ear | `0x00` |
+| Out of Ear | `0x01` |
+| In Case | `0x02` |
+
+<Info>
+  If the primary pod is removed, the microphone automatically switches to the secondary pod, which becomes the new primary. A new notification packet is sent reflecting this change.
+</Info>
+
+## Enable/Disable Ear Detection
+
+You can toggle ear detection on or off using control command `0x0A`:
+
+```plaintext
+04 00 04 00 09 00 0A [setting] 00 00 00
+```
+
+| Setting | Byte Value |
+|---------|------------|
+| Enabled | `0x01` |
+| Disabled | `0x02` |
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Features
+    
+    On Android, ear detection provides:
+    
+    - **Automatic Pause/Play**: Music pauses when you remove AirPods and resumes when you put them back
+    - **Speaker Handoff**: When both AirPods are removed, audio automatically switches to your phone speaker
+    - **Smart Reconnection**: If Android tries to reconnect to the A2DP profile while AirPods are out of your ears, LibrePods automatically disconnects the profile to prevent unwanted audio playback
+    
+    ### Configuration
+    
+    Navigate to **Settings** → **Ear Detection** in the LibrePods app to enable or disable this feature.
+    
+    
+    
+    ### Known Behaviors
+    
+    <Warning>
+      When you remove both AirPods, the app switches to phone speaker. However, Android may keep trying to connect to the AirPods because the Bluetooth connection (HFP profile) remains active even though A2DP is disconnected. 
+      
+      LibrePods handles this by automatically disconnecting the A2DP profile if it detects Android has reconnected while the AirPods are not in your ears.
+    </Warning>
+    
+    <Note>
+      Root/Xposed is required on most devices. ColorOS/OxygenOS 16 users can use ear detection without root.
+    </Note>
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Features
+    
+    On Linux, ear detection provides:
+    
+    - **Auto play/pause**: Playback controls when AirPods are inserted or removed
+    - **Status monitoring**: Real-time status shown in the system tray
+    
+    ### Prerequisites
+    
+    For media controls to work properly with ear detection, you need to enable AVRCP support:
+    
+    #### PipeWire/WirePlumber (Recommended)
+    
+    Create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf`:
+    
+    ```conf
+    monitor.bluez.properties = {
+      # Enable dummy AVRCP player for proper media control support
+      bluez5.dummy-avrcp-player = true
+    }
+    ```
+    
+    Then restart WirePlumber:
+    
+    ```bash
+    systemctl --user restart wireplumber
+    ```
+    
+    <Warning>
+      Do NOT run `mpris-proxy` with WirePlumber - it will conflict and break media controls.
+    </Warning>
+    
+    #### PulseAudio
+    
+    If using PulseAudio, enable and start `mpris-proxy`:
+    
+    ```bash
+    systemctl --user enable --now mpris-proxy
+    ```
+    
+    ### Configuration
+    
+    Open the LibrePods application and toggle the ear detection setting in the main interface.
+    
+    <img src="https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28" alt="LibrePods Linux" />
+  </Tab>
+</Tabs>
+
+## Receiving Notifications
+
+To receive ear detection status updates, you must first request notifications after establishing a connection:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+or
+
+```plaintext
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+LibrePods automatically sends this packet when connecting to your AirPods.
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Quick Conversations" icon="comments">
+    Remove one AirPod to pause your music and talk to someone, then put it back to resume
+  </Card>
+  <Card title="Shared Listening" icon="user-group">
+    Give one AirPod to a friend while keeping one for yourself
+  </Card>
+  <Card title="Battery Saving" icon="battery-half">
+    Remove one AirPod to extend battery life during long listening sessions
+  </Card>
+  <Card title="Ambient Awareness" icon="ear-listen">
+    Quickly remove an AirPod to hear announcements or your surroundings
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Music doesn't pause when removing AirPods">
+    **Check these settings:**
+    
+    1. Ensure ear detection is enabled in LibrePods settings
+    2. Verify that notification requests are being sent successfully
+    3. On Linux, make sure AVRCP is properly configured (see prerequisites above)
+    4. Try toggling ear detection off and back on
+    
+    **On Android:**
+    - Verify the Xposed module is active (if required for your device)
+    - Check that LibrePods has notification permissions
+    - Ensure the app isn't being battery-optimized by the system
+  </Accordion>
+  
+  <Accordion title="Music doesn't resume when putting AirPods back in">
+    This is typically an issue with the media player app, not LibrePods:
+    
+    1. Some apps don't support automatic resume
+    2. Try using a different music player (Spotify, YouTube Music, etc.)
+    3. On Linux, verify your media player supports MPRIS controls
+  </Accordion>
+  
+  <Accordion title="Audio keeps switching between phone and AirPods">
+    On Android, this can happen if:
+    
+    1. The A2DP profile keeps reconnecting automatically
+    2. Another app is trying to control audio routing
+    
+    **Solution**: Ensure LibrePods is the only app managing your AirPods connection. Disable any other Bluetooth or audio management apps.
+  </Accordion>
+  
+  <Accordion title="Ear detection works inconsistently">
+    **Possible causes:**
+    
+    1. **Dirty sensors**: Clean the ear detection sensors on your AirPods with a soft, dry cloth
+    2. **Low battery**: Ear detection may be unreliable when battery is very low (< 5%)
+    3. **Firmware issues**: Ensure your AirPods are running the latest firmware
+    4. **Connection quality**: Move closer to your device or remove sources of Bluetooth interference
+  </Accordion>
+</AccordionGroup>
+
+## Device Compatibility
+
+| Device | Ear Detection Support |
+|--------|----------------------|
+| AirPods Pro (2nd Gen) | ✅ Fully supported |
+| AirPods Pro (3rd Gen) | ✅ Fully supported |
+| AirPods Max | ✅ Fully supported |
+| AirPods 4 | ✅ Fully supported |
+| AirPods 3 | ✅ Fully supported |
+| AirPods 2 | ✅ Fully supported |
+| AirPods 1 | ✅ Should work (untested) |
+
+<Note>
+  Ear detection is one of the most universally supported features across all AirPods models.
+</Note>
+
+## Advanced: One Bud ANC Mode
+
+When using only one AirPod, you can control whether ANC/Transparency modes remain active using opcode `0x1B`:
+
+```plaintext
+04 00 04 00 09 00 1B [setting] 00 00 00
+```
+
+| Setting | Byte Value |
+|---------|------------|
+| Enabled | `0x01` |
+| Disabled | `0x02` |
+
+When enabled, noise control modes work even with just one AirPod in your ear.

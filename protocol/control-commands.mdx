@@ -1,0 +1,535 @@
+---
+title: 'Control Commands'
+description: 'Configure AirPods settings using AACP control commands'
+---
+
+## Overview
+
+AACP (Apple Accessory Control Protocol) uses opcode `0x09` for control commands. These commands allow you to configure AirPods settings like noise control mode, ear detection, microphone selection, and more.
+
+## Packet Format
+
+All control commands follow this structure:
+
+```plaintext
+04 00 04 00 09 00 [identifier] [data1] [data2] [data3] [data4]
+```
+
+<ParamField path="Header" type="bytes">
+  `04 00 04 00` - Fixed AACP header
+</ParamField>
+
+<ParamField path="Opcode" type="uint16_le">
+  `09 00` - Control command opcode (little-endian)
+</ParamField>
+
+<ParamField path="identifier" type="byte">
+  Command identifier (0x01-0x41)
+</ParamField>
+
+<ParamField path="data1" type="byte">
+  Primary data byte (command-specific)
+</ParamField>
+
+<ParamField path="data2" type="byte">
+  Secondary data byte (used for per-bud configuration or dual-state features)
+</ParamField>
+
+<ParamField path="data3" type="byte">
+  Reserved (always `0x00`)
+</ParamField>
+
+<ParamField path="data4" type="byte">
+  Reserved (always `0x00`)
+</ParamField>
+
+<Note>
+  Control commands are fixed at 7 bytes of data plus 4 bytes of header (11 bytes total). Unused bytes are set to `0x00`.
+</Note>
+
+## Command Reference
+
+### Audio & Microphone
+
+<ResponseField name="0x01 - Mic Mode" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x00` - Automatic
+  - `0x01` - Right bud
+  - `0x02` - Left bud
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 01 00 00 00 00
+  ```
+  Sets microphone to automatic selection.
+</ResponseField>
+
+<ResponseField name="0x0D - ListeningMode" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Off
+  - `0x02` - Noise Cancellation
+  - `0x03` - Transparency
+  - `0x04` - Adaptive Transparency
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 0D 02 00 00 00
+  ```
+  Enables Active Noise Cancellation.
+</ResponseField>
+
+<ResponseField name="0x1F - Chime Volume" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:** 0-100
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 1F 50 00 00 00
+  ```
+  Sets chime volume to 50%.
+</ResponseField>
+
+<ResponseField name="0x26 - Adaptive Volume Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x2E - AutoANC Strength" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:** 0-100 (0 = maximum noise, 100 = maximum filtering)
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 2E 64 00 00 00
+  ```
+  Sets Adaptive Audio noise filtering to maximum (100).
+  
+  <Note>
+    This only affects Adaptive Transparency mode.
+  </Note>
+</ResponseField>
+
+### Detection & Sensors
+
+<ResponseField name="0x0A - Ear Detection" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x28 - Conversation Detect Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 28 01 00 00 00
+  ```
+  Enables Conversational Awareness.
+</ResponseField>
+
+<ResponseField name="0x30 - HRM Enable/Disable State" type="command">
+  **Format:** Single value (1 byte)
+  
+  Controls heart rate monitoring (if supported).
+</ResponseField>
+
+<ResponseField name="0x35 - Sleep Detection Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+### Button & Gesture Controls
+
+<ResponseField name="0x05 - Button Send Mode" type="command">
+  **Format:** Single value (1 byte)
+  
+  Controls how button events are sent to the connected device.
+</ResponseField>
+
+<ResponseField name="0x14 - SingleClickMode" type="command">
+  **Format:** Single value (1 byte)
+  
+  Configures single-click action.
+</ResponseField>
+
+<ResponseField name="0x15 - DoubleClickMode" type="command">
+  **Format:** Single value (1 byte)
+  
+  Configures double-click action.
+</ResponseField>
+
+<ResponseField name="0x16 - ClickHoldMode" type="command">
+  **Format:** Two values (2 bytes)
+  
+  **Values:**
+  - First byte: Right bud
+  - Second byte: Left bud
+  - `0x01` - Noise control
+  - `0x05` - Siri
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 16 01 05 00 00
+  ```
+  Right bud: Noise control, Left bud: Siri
+</ResponseField>
+
+<ResponseField name="0x17 - DoubleClickInterval" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x00` - Default
+  - `0x01` - Slower
+  - `0x02` - Slowest
+</ResponseField>
+
+<ResponseField name="0x18 - ClickHoldInterval" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x00` - Default
+  - `0x01` - Slower
+  - `0x02` - Slowest
+</ResponseField>
+
+<ResponseField name="0x1C - CrownRotationDirection" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Reversed
+  - `0x02` - Default
+  
+  For AirPods Max digital crown.
+</ResponseField>
+
+<ResponseField name="0x23 - VolumeSwipeInterval" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x00` - Default
+  - `0x01` - Longer
+  - `0x02` - Longest
+</ResponseField>
+
+<ResponseField name="0x25 - VolumeSwipeMode" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x39 - Raw Gestures Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:** Bitmask
+  - `0x01` - Single press
+  - `0x02` - Double press
+  - `0x04` - Triple press
+  - `0x08` - Long press
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 39 0F 00 00 00
+  ```
+  Enables all gestures (0x0F = 0x01 | 0x02 | 0x04 | 0x08).
+</ResponseField>
+
+<ResponseField name="0x41 - Disable Button Input Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  Disables physical button input.
+</ResponseField>
+
+### Listening Mode Configuration
+
+<ResponseField name="0x1A - ListeningModeConfigs" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:** Bitmask
+  - `0x01` - Off mode
+  - `0x02` - Active Noise Cancellation
+  - `0x04` - Transparency
+  - `0x08` - Adaptive Transparency
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 1A 0F 00 00 00
+  ```
+  Enables all listening modes for stem long-press cycling.
+  
+  <Warning>
+    This is different from `0x0D` (ListeningMode). Use `0x1A` to configure which modes are available, and `0x0D` to set the active mode.
+  </Warning>
+</ResponseField>
+
+<ResponseField name="0x1B - OneBudANCMode" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+  
+  Allows ANC to work with only one earbud in use.
+</ResponseField>
+
+<ResponseField name="0x34 - Allow Off Option for Listening Mode Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+### Siri & Voice
+
+<ResponseField name="0x12 - VoiceTrigger for Siri" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x32 - Siri Multitone Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x3C - System Siri Message Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+### Connection & Pairing
+
+<ResponseField name="0x06 - Owns Connection" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Owns connection
+  - `0x00` - Doesn't own connection
+</ResponseField>
+
+<ResponseField name="0x20 - Connect Automatically" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x36 - Allow Auto Connect" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Allow
+  - `0x02` - Disallow
+</ResponseField>
+
+<ResponseField name="0x3A - Temporary Pairing Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Temporary
+  - `0x02` - Permanent
+</ResponseField>
+
+### Call Management
+
+<ResponseField name="0x1E - AutoAnswerMode" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x24 - Call Management Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x27 - Software Mute Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+### Hearing Assistance
+
+<ResponseField name="0x2C - Hearing Aid Enrolled and Enabled" type="command">
+  **Format:** Two values (2 bytes)
+  
+  **Values:**
+  - First byte: Enrolled status
+  - Second byte: Enabled status
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+  
+  **Example:**
+  ```plaintext
+  04 00 04 00 09 00 2C 01 01 00 00
+  ```
+  Enrolled and enabled.
+</ResponseField>
+
+<ResponseField name="0x2F - HPS Gain Swipe" type="command">
+  **Format:** Single value (1 byte)
+  
+  Controls swipe-to-adjust amplification.
+</ResponseField>
+
+<ResponseField name="0x33 - Hearing Assist Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ResponseField>
+
+<ResponseField name="0x3D - Hearing Aid Generic Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x3E - Uplink EQ Bud Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x3F - Uplink EQ Source Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+### Case Settings
+
+<ResponseField name="0x31 - In Case Tone Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:**
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+  
+  Controls sounds when case is connected to charger (AirPods Pro 2, AirPods 4).
+</ResponseField>
+
+<ResponseField name="0x40 - In Case Tone Volume" type="command">
+  **Format:** Single value (1 byte)
+  
+  **Values:** 0-100
+</ResponseField>
+
+### Safety & Protection
+
+<ResponseField name="0x29 - SSL" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+<ResponseField name="0x37 - PPE Toggle Config" type="command">
+  **Format:** Single value (1 byte)
+  
+  Personal Protective Equipment mode.
+</ResponseField>
+
+<ResponseField name="0x38 - Personal Protective Equipment Cap Level Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+### Advanced Features
+
+<ResponseField name="0x3B - Dynamic End of Charge Config" type="command">
+  **Format:** Single value (1 byte)
+</ResponseField>
+
+## Command Summary Table
+
+| ID | Command | Format | Common Values |
+|----|---------|--------|---------------|
+| 0x01 | Mic Mode | 1 byte | 0x00=Auto, 0x01=Right, 0x02=Left |
+| 0x05 | Button Send Mode | 1 byte | - |
+| 0x06 | Owns Connection | 1 byte | 0x01=Own, 0x00=Don't own |
+| 0x0A | Ear Detection | 1 byte | 0x01=On, 0x02=Off |
+| 0x0D | Listening Mode | 1 byte | 0x01=Off, 0x02=ANC, 0x03=Trans, 0x04=Adaptive |
+| 0x12 | Voice Trigger (Siri) | 1 byte | 0x01=On, 0x02=Off |
+| 0x14 | Single Click Mode | 1 byte | - |
+| 0x15 | Double Click Mode | 1 byte | - |
+| 0x16 | Click Hold Mode | 2 bytes | 0x01=Noise, 0x05=Siri (per bud) |
+| 0x17 | Double Click Interval | 1 byte | 0x00=Default, 0x01=Slower, 0x02=Slowest |
+| 0x18 | Click Hold Interval | 1 byte | 0x00=Default, 0x01=Slower, 0x02=Slowest |
+| 0x1A | Listening Mode Configs | 1 byte | Bitmask: 0x01=Off, 0x02=ANC, 0x04=Trans, 0x08=Adaptive |
+| 0x1B | One Bud ANC Mode | 1 byte | 0x01=On, 0x02=Off |
+| 0x1C | Crown Rotation Direction | 1 byte | 0x01=Reversed, 0x02=Default |
+| 0x1E | Auto Answer Mode | 1 byte | - |
+| 0x1F | Chime Volume | 1 byte | 0-100 |
+| 0x20 | Connect Automatically | 1 byte | 0x01=On, 0x02=Off |
+| 0x23 | Volume Swipe Interval | 1 byte | 0x00=Default, 0x01=Longer, 0x02=Longest |
+| 0x24 | Call Management Config | 1 byte | - |
+| 0x25 | Volume Swipe Mode | 1 byte | 0x01=On, 0x02=Off |
+| 0x26 | Adaptive Volume Config | 1 byte | 0x01=On, 0x02=Off |
+| 0x27 | Software Mute Config | 1 byte | - |
+| 0x28 | Conversation Detect | 1 byte | 0x01=On, 0x02=Off |
+| 0x29 | SSL | 1 byte | - |
+| 0x2C | Hearing Aid Status | 2 bytes | 0x01=On, 0x02=Off (enrolled, enabled) |
+| 0x2E | Auto ANC Strength | 1 byte | 0-100 |
+| 0x2F | HPS Gain Swipe | 1 byte | - |
+| 0x30 | HRM Enable/Disable | 1 byte | - |
+| 0x31 | In Case Tone Config | 1 byte | 0x01=On, 0x02=Off |
+| 0x32 | Siri Multitone Config | 1 byte | - |
+| 0x33 | Hearing Assist Config | 1 byte | 0x01=On, 0x02=Off |
+| 0x34 | Allow Off for Listening Mode | 1 byte | 0x01=On, 0x02=Off |
+| 0x35 | Sleep Detection Config | 1 byte | 0x01=On, 0x02=Off |
+| 0x36 | Allow Auto Connect | 1 byte | 0x01=Allow, 0x02=Disallow |
+| 0x37 | PPE Toggle Config | 1 byte | - |
+| 0x38 | PPE Cap Level Config | 1 byte | - |
+| 0x39 | Raw Gestures Config | 1 byte | Bitmask: 0x01=Single, 0x02=Double, 0x04=Triple, 0x08=Long |
+| 0x3A | Temporary Pairing Config | 1 byte | 0x01=Temp, 0x02=Permanent |
+| 0x3B | Dynamic End of Charge | 1 byte | - |
+| 0x3C | System Siri Message | 1 byte | - |
+| 0x3D | Hearing Aid Generic | 1 byte | - |
+| 0x3E | Uplink EQ Bud Config | 1 byte | - |
+| 0x3F | Uplink EQ Source Config | 1 byte | - |
+| 0x40 | In Case Tone Volume | 1 byte | 0-100 |
+| 0x41 | Disable Button Input | 1 byte | - |
+
+<Note>
+  These identifiers were extracted from iOS 19.1 Beta (23B5044l) Bluetooth stack. Values marked with "-" require further experimentation.
+</Note>
+
+## Usage Examples
+
+<CodeGroup>
+```plaintext Enable ANC
+04 00 04 00 09 00 0D 02 00 00 00
+```
+
+```plaintext Set Mic to Left Bud
+04 00 04 00 09 00 01 02 00 00 00
+```
+
+```plaintext Enable Conversational Awareness
+04 00 04 00 09 00 28 01 00 00 00
+```
+
+```plaintext Configure Long Press (Right=Noise, Left=Siri)
+04 00 04 00 09 00 16 01 05 00 00
+```
+
+```plaintext Set Adaptive Audio Strength to 75
+04 00 04 00 09 00 2E 4B 00 00 00
+```
+</CodeGroup>
+
+## Related Documentation
+
+- [Handshake](/protocol/handshake) - Establish connection before sending commands
+- [Notifications](/protocol/notifications) - Receive responses to commands
+- [Noise Control](/features/noise-control) - Detailed noise control configuration
+- [Conversational Awareness](/features/conversational-awareness) - CA feature details

@@ -1,0 +1,259 @@
+---
+title: Conversational Awareness
+description: Automatically lower volume when you start speaking
+icon: comments
+---
+
+## Overview
+
+Conversational Awareness automatically detects when you're speaking and lowers your audio volume, making it easier to have conversations without removing your AirPods or manually pausing your music. When you stop talking, the volume gradually returns to normal.
+
+<Info>
+  This feature is only available on **AirPods Pro (2nd & 3rd Gen)** and **AirPods 4 with ANC**.
+</Info>
+
+## How It Works
+
+Your AirPods use built-in microphones to detect when you start speaking. When conversation is detected, they send volume adjustment notifications to your device, which LibrePods uses to reduce media volume. The AirPods also automatically switch to Transparency mode during conversations so you can hear the other person clearly.
+
+### Notification Packet Format
+
+When you speak, AirPods send these packets:
+
+```plaintext
+04 00 04 00 4B 00 02 00 01 [level]
+```
+
+| Level | Meaning |
+|-------|----------|
+| `0x01` or `0x02` | Person started speaking - greatly reduce volume |
+| `0x03` | Person stopped speaking - increase volume back |
+| Intermediate values | Gradual volume transitions |
+| `0x08` or `0x09` | Normal volume restored |
+
+## Enabling Conversational Awareness
+
+### Enable/Disable Command
+
+Use control command `0x28` to toggle Conversational Awareness:
+
+```plaintext
+04 00 04 00 09 00 28 [setting] 00 00 00
+```
+
+| Setting | Byte Value |
+|---------|------------|
+| Enabled | `0x01` |
+| Disabled | `0x02` |
+
+### Feature Enablement Packet
+
+<Warning>
+  Conversational Awareness requires sending a special feature enablement packet when playing audio, otherwise it only works when no audio is playing.
+</Warning>
+
+Send this packet after establishing connection:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+This packet enables:
+- Conversational Awareness during audio playback
+- Adaptive Transparency mode
+
+LibrePods automatically sends this packet when connecting to supported AirPods models.
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Configuration
+    
+    Navigate to **Settings** → **Conversational Awareness** in the LibrePods app to enable or disable this feature.
+    
+    
+    
+    ### Behavior
+    
+    When Conversational Awareness is active:
+    
+    1. You start speaking
+    2. AirPods detect your voice and send notification to LibrePods
+    3. LibrePods reduces media volume (typically to 20-30% of current level)
+    4. AirPods automatically switch to Transparency mode
+    5. You can hear the other person clearly while talking
+    6. When you stop speaking, volume gradually returns to normal
+    7. Noise control mode returns to your previous selection
+    
+    <Note>
+      The volume reduction happens on the device side, not in the AirPods. This ensures compatibility with all media apps.
+    </Note>
+    
+    ### Requirements
+    
+    - AirPods Pro (2nd/3rd Gen) or AirPods 4 with ANC
+    - Root with Xposed (or ColorOS/OxygenOS 16)
+    - LibrePods service running in background
+    
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Configuration
+    
+    Toggle Conversational Awareness in the LibrePods application or via the system tray menu.
+    
+    <img src="https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28" alt="LibrePods Linux" />
+    
+    ### Behavior
+    
+    Same as Android - when you speak:
+    
+    1. Volume is automatically reduced
+    2. Transparency mode is activated
+    3. Volume returns when you stop talking
+    
+    ### Requirements
+    
+    - PulseAudio or PipeWire for volume control
+    - LibrePods service running
+    - AirPods Pro (2nd/3rd Gen) or AirPods 4 with ANC
+  </Tab>
+</Tabs>
+
+## Reading Current State
+
+After requesting notifications, AirPods send a one-time packet indicating the current Conversational Awareness state:
+
+```plaintext
+04 00 04 00 09 00 28 [status] 00 00 00
+```
+
+- `0x01` = Conversational Awareness **enabled**
+- `0x02` = Conversational Awareness **disabled**
+
+This packet is only sent once after notification request, not when you toggle the setting.
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Quick Conversations" icon="comments">
+    Talk to someone briefly without pausing your music or removing AirPods
+  </Card>
+  <Card title="Coffee Shop Orders" icon="mug-hot">
+    Order your coffee without fumbling with your phone to pause music
+  </Card>
+  <Card title="Work Calls" icon="phone">
+    Seamlessly transition between listening to music and taking quick calls
+  </Card>
+  <Card title="Grocery Shopping" icon="cart-shopping">
+    Talk to store employees without interrupting your podcast
+  </Card>
+</CardGroup>
+
+## Fine-Tuning
+
+<Note>
+  LibrePods intelligently handles volume transitions based on the level values sent by your AirPods, creating smooth transitions rather than abrupt changes.
+</Note>
+
+The volume reduction algorithm typically:
+- Reduces volume to 20-30% when conversation starts
+- Maintains reduced volume while you're speaking
+- Gradually increases volume over 2-3 seconds after you stop talking
+- Fully restores original volume when conversation ends
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Conversational Awareness not working during music playback">
+    This is the most common issue. **Solution:**
+    
+    Ensure the feature enablement packet is sent after connection:
+    
+    ```plaintext
+    04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+    ```
+    
+    LibrePods automatically sends this, but if you've modified connection logic, you may need to verify it's being sent.
+  </Accordion>
+  
+  <Accordion title="Volume doesn't reduce when I speak">
+    **Check these items:**
+    
+    1. Verify Conversational Awareness is enabled in settings
+    2. Ensure notification requests are being sent successfully
+    3. Confirm your AirPods model supports this feature (Pro 2/3 or AirPods 4 ANC)
+    4. Check that LibrePods has permission to control media volume
+    5. Try speaking louder or more clearly - the feature requires clear voice detection
+    
+    **On Android:**
+    - Verify the Xposed module is active
+    - Check that LibrePods isn't being killed by battery optimization
+    
+    **On Linux:**
+    - Ensure PulseAudio/PipeWire is properly configured
+    - Check that LibrePods has audio control permissions
+  </Accordion>
+  
+  <Accordion title="Volume reduces too much or too little">
+    Currently, the volume reduction is controlled by your AirPods' firmware and cannot be customized. The typical reduction is to 20-30% of current volume.
+    
+    **Workarounds:**
+    - Adjust your base volume to a comfortable level
+    - If volume is too quiet during conversations, increase your overall volume
+    - If volume is too loud, the AirPods may not be detecting the conversation clearly
+  </Accordion>
+  
+  <Accordion title="AirPods stay in Transparency mode after conversation">
+    This can happen if:
+    
+    1. The AirPods don't detect that you've stopped speaking
+    2. There's background noise being interpreted as speech
+    
+    **Solution:** Manually switch back to your desired noise control mode, or wait a few more seconds for automatic transition.
+  </Accordion>
+  
+  <Accordion title="False triggers - volume reduces when I'm not speaking">
+    Conversational Awareness can be triggered by:
+    
+    1. **Other people talking nearby**: The microphones may pick up nearby voices
+    2. **Background noise**: Loud ambient sounds may be misinterpreted
+    3. **Humming or singing along**: Any vocalization can trigger the feature
+    
+    **Solutions:**
+    - Disable the feature in noisy environments
+    - Ensure a good fit so the microphones are properly positioned
+    - Use in quieter settings for best results
+  </Accordion>
+</AccordionGroup>
+
+## Privacy Considerations
+
+<Info>
+  Voice detection happens **entirely on the AirPods**. Your voice is not recorded or transmitted - only simple control signals are sent to indicate when speaking is detected.
+</Info>
+
+The AirPods use on-device processing to detect speech patterns. No audio data leaves your AirPods, and LibrePods only receives volume adjustment notifications, not any voice data.
+
+## Device Compatibility
+
+| Device | Conversational Awareness |
+|--------|-------------------------|
+| AirPods Pro (2nd Gen) | ✅ Fully supported |
+| AirPods Pro (3rd Gen) | ✅ Fully supported |
+| AirPods 4 with ANC | ✅ Fully supported |
+| AirPods Max | ❌ Not supported |
+| Other AirPods models | ❌ Not supported |
+
+<Warning>
+  Only AirPods with the H2 chip (Pro 2/3 and AirPods 4 ANC) support Conversational Awareness. This is a hardware limitation.
+</Warning>
+
+## Related Features
+
+Conversational Awareness works well with:
+
+- **[Transparency Mode](/features/noise-control)**: Automatically activated during conversations
+- **[Adaptive Transparency](/features/noise-control#adaptive-transparency)**: Can be combined for optimal environmental awareness
+- **[Ear Detection](/features/ear-detection)**: Both use AirPods sensors for automatic control

@@ -1,0 +1,364 @@
+---
+title: Building for Linux
+description: Build the LibrePods Linux application from source
+---
+
+## Prerequisites
+
+The Linux application is built with Qt6, CMake, and requires several system libraries.
+
+### Install Dependencies
+
+<CodeGroup>
+```bash Arch Linux / EndeavourOS
+# Install Qt6 packages
+sudo pacman -S qt6-base qt6-connectivity qt6-multimedia-ffmpeg qt6-multimedia
+
+# Install OpenSSL
+sudo pacman -S openssl
+
+# Install PulseAudio development headers
+sudo pacman -S libpulse
+
+# Install CMake
+sudo pacman -S cmake
+```
+
+```bash Debian / Ubuntu
+# Install Qt6 packages
+sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev qt6-multimedia-dev \
+     qml6-module-qtquick-controls qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+     qml6-module-qtquick-window qml6-module-qtquick-layouts
+
+# Install OpenSSL development headers
+sudo apt-get install libssl-dev
+
+# Install PulseAudio development headers
+sudo apt-get install libpulse-dev
+
+# Install CMake
+sudo apt-get install cmake
+```
+
+```bash Fedora
+# Install Qt6 packages
+sudo dnf install qt6-qtbase-devel qt6-qtconnectivity-devel \
+    qt6-qtmultimedia-devel qt6-qtdeclarative-devel
+
+# Install OpenSSL development headers
+sudo dnf install openssl-devel
+
+# Install PulseAudio development headers
+sudo dnf install pulseaudio-libs-devel
+
+# Install CMake
+sudo dnf install cmake
+```
+</CodeGroup>
+
+<Note>
+On Arch Linux, OpenSSL and PulseAudio development headers are included in their base packages and may already be installed.
+</Note>
+
+## Clone the Repository
+
+```bash
+git clone https://github.com/kavishdevar/librepods.git
+cd librepods/linux
+```
+
+## Build with CMake
+
+<Steps>
+  <Step title="Create Build Directory">
+    ```bash
+    mkdir build
+    cd build
+    ```
+    
+    This keeps build artifacts separate from source files.
+  </Step>
+
+  <Step title="Run CMake Configuration">
+    ```bash
+    cmake ..
+    ```
+    
+    CMake will:
+    - Detect Qt6 installation
+    - Find OpenSSL libraries
+    - Configure PulseAudio via pkg-config
+    - Generate build files
+  </Step>
+
+  <Step title="Compile the Application">
+    ```bash
+    make -j $(nproc)
+    ```
+    
+    The `-j $(nproc)` flag enables parallel compilation using all CPU cores.
+  </Step>
+
+  <Step title="Run the Application">
+    ```bash
+    ./librepods
+    ```
+    
+    The application will start and create a system tray icon.
+  </Step>
+</Steps>
+
+## CMake Build Configuration
+
+The `CMakeLists.txt` defines the following build configuration:
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(linux VERSION 0.1 LANGUAGES CXX)
+
+# Required Qt6 modules
+find_package(Qt6 REQUIRED COMPONENTS 
+    Quick Widgets Bluetooth DBus LinguistTools)
+
+# OpenSSL for cryptography
+find_package(OpenSSL REQUIRED)
+
+# PulseAudio for media control
+pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
+```
+
+### Build Targets
+
+| Target | Description |
+|--------|-------------|
+| **librepods** | Main executable |
+| **resources** | Qt resource files (icons, fonts) |
+| **translations** | Qt translation files (.ts → .qm) |
+
+## Install System-Wide
+
+<Steps>
+  <Step title="Install Binary">
+    ```bash
+    sudo make install
+    ```
+    
+    This installs:
+    - Binary: `/usr/local/bin/librepods`
+    - Desktop entry: `/usr/local/share/applications/me.kavishdevar.librepods.desktop`
+    - Icon: `/usr/local/share/icons/hicolor/512x512/apps/librepods.png`
+    - Translations: `/usr/local/share/librepods/translations/`
+  </Step>
+
+  <Step title="Launch from Applications Menu">
+    After installation, LibrePods will appear in your application launcher.
+  </Step>
+</Steps>
+
+<Note>
+You can customize the installation prefix:
+```bash
+cmake -DCMAKE_INSTALL_PREFIX=/usr ..
+make install
+```
+</Note>
+
+## Development Build Options
+
+### Debug Build
+
+```bash
+# Configure with debug symbols
+cmake -DCMAKE_BUILD_TYPE=Debug ..
+make -j $(nproc)
+
+# Run with debug output
+QT_LOGGING_RULES="librepods.debug=true" ./librepods
+```
+
+### Release Build
+
+```bash
+# Configure with optimizations
+cmake -DCMAKE_BUILD_TYPE=Release ..
+make -j $(nproc)
+```
+
+### Verbose Build
+
+```bash
+# See full compiler commands
+make VERBOSE=1
+```
+
+## Build Artifacts
+
+After building, the `build/` directory contains:
+
+```
+build/
+├── librepods              # Main executable
+├── librepods_autogen/     # Qt MOC/RCC generated files
+├── librepods_qmltyperegistrations.cpp
+├── CMakeFiles/            # CMake internal files
+└── *.qm                   # Compiled translation files
+```
+
+## Troubleshooting
+
+### Qt6 Not Found
+
+**Issue:** `CMake Error: Could not find a package configuration file provided by "Qt6"`
+
+**Solution:**
+
+Ensure Qt6 is installed and CMake can find it:
+```bash
+# Arch Linux
+pacman -Qs qt6
+
+# Set Qt6_DIR if needed
+export Qt6_DIR=/usr/lib/cmake/Qt6
+cmake ..
+```
+
+### OpenSSL Not Found
+
+**Issue:** `Could NOT find OpenSSL`
+
+**Solution:**
+```bash
+# Install OpenSSL development packages
+# Debian/Ubuntu
+sudo apt-get install libssl-dev
+
+# Arch Linux
+sudo pacman -S openssl
+```
+
+### PulseAudio Not Found
+
+**Issue:** `No package 'libpulse' found`
+
+**Solution:**
+```bash
+# Install PulseAudio development headers
+# Debian/Ubuntu
+sudo apt-get install libpulse-dev
+
+# Fedora
+sudo dnf install pulseaudio-libs-devel
+```
+
+### QML Module Import Errors
+
+**Issue:** Application crashes with "module \"QtQuick.Controls\" is not installed"
+
+**Solution:**
+
+Install missing QML modules:
+```bash
+# Debian/Ubuntu
+sudo apt-get install qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts qml6-module-qtquick-window
+```
+
+## Media Controls Setup
+
+For tap gestures (play/pause/skip) to work, you need to enable AVRCP support.
+
+### PipeWire/WirePlumber (Recommended)
+
+Create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf`:
+
+```conf
+monitor.bluez.properties = {
+  # Enable dummy AVRCP player for proper media control support
+  bluez5.dummy-avrcp-player = true
+}
+```
+
+Restart WirePlumber:
+```bash
+systemctl --user restart wireplumber
+```
+
+<Warning>
+DO NOT run `mpris-proxy` with WirePlumber - it will conflict and break media controls.
+</Warning>
+
+### PulseAudio
+
+Enable and start `mpris-proxy`:
+
+```bash
+systemctl --user enable --now mpris-proxy
+```
+
+## Hearing Aid Features
+
+To enable hearing aid features, you need to set the Device ID to Apple's vendor ID.
+
+<Steps>
+  <Step title="Edit Bluetooth Configuration">
+    Edit `/etc/bluetooth/main.conf`:
+    
+    ```conf
+    [General]
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+  </Step>
+
+  <Step title="Restart Bluetooth Service">
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+  </Step>
+
+  <Step title="Re-pair AirPods">
+    AirPods cache the Device ID, so you may need to forget and re-pair them.
+  </Step>
+
+  <Step title="Use Hearing Aid Script">
+    Run the Python script for hearing aid adjustments:
+    
+    ```bash
+    cd librepods/linux
+    python3 hearing-aid-adjustments.py
+    ```
+  </Step>
+</Steps>
+
+<Note>
+The hearing aid script is separate because Qt Bluetooth doesn't support PSM-based socket connections. This will be integrated into the main app in future versions.
+</Note>
+
+## Clean Build
+
+```bash
+# Remove build directory
+rm -rf build
+
+# Start fresh
+mkdir build
+cd build
+cmake ..
+make -j $(nproc)
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/development/architecture">
+    Understand the Linux app architecture
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Contribute to Linux development
+  </Card>
+  <Card title="Building Android" icon="android" href="/development/building-android">
+    Build the Android application
+  </Card>
+  <Card title="Protocol" icon="bluetooth" href="/protocol/proximity-pairing">
+    Learn about the BLE protocol
+  </Card>
+</CardGroup>

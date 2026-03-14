@@ -1,0 +1,250 @@
+---
+title: Battery Monitoring
+description: View accurate battery levels for your AirPods and charging case
+icon: battery-three-quarters
+---
+
+## Overview
+
+LibrePods provides real-time battery status for both AirPods and the charging case. Get accurate battery percentages and charging status directly on your Android or Linux device, just like on Apple devices.
+
+## How It Works
+
+Your AirPods periodically send battery status updates via the AAP protocol. These packets contain battery levels and charging status for each component (left AirPod, right AirPod, and case).
+
+### Packet Format
+
+Battery notifications follow this structure:
+
+```plaintext
+04 00 04 00 04 00 [count] ([component] 01 [level] [status] 01) × count
+```
+
+### Components
+
+| Component | Byte Value |
+|-----------|------------|
+| Case | `0x08` |
+| Left AirPod | `0x04` |
+| Right AirPod | `0x02` |
+
+### Battery Status
+
+| Status | Byte Value |
+|--------|------------|
+| Unknown | `0x00` |
+| Charging | `0x01` |
+| Discharging | `0x02` |
+| Disconnected | `0x04` |
+
+### Example Packet
+
+Here's a real battery status packet from AirPods Pro 2:
+
+```plaintext
+04 00 04 00 04 00 03 02 01 64 02 01 04 01 63 01 01 08 01 11 02 01
+```
+
+Breakdown:
+
+| Bytes | Meaning |
+|-------|----------|
+| `03` | 3 batteries reported |
+| `02 01 64 02 01` | Left: 100%, Discharging |
+| `04 01 63 01 01` | Right: 99%, Charging |
+| `08 01 11 02 01` | Case: 17%, Discharging |
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Display Locations
+    
+    Battery status is shown in multiple places:
+    
+    1. **Persistent Notification**: Always-visible battery levels in notification shade
+    2. **Quick Settings Tile**: Battery percentage in Quick Settings
+    3. **Home Screen Widget**: At-a-glance battery status
+    4. **Connection Popup**: Battery levels shown when connecting
+    5. **Android Settings**: AirPods icon with battery (requires system app installation)
+    
+    
+    
+    
+    
+    
+    
+    ### System Integration
+    
+    <Info>
+      To show the AirPods icon and battery status in Android's Settings app, install LibrePods as a system app using the root module.
+    </Info>
+    
+    ### Notification Customization
+    
+    The persistent notification shows:
+    - Individual battery levels for left and right AirPods
+    - Case battery level
+    - Charging status indicators
+    - Current noise control mode
+    
+    You can customize notification behavior in **LibrePods Settings** → **Notifications**.
+    
+    <Warning>
+      Don't dismiss the persistent notification if you want to keep monitoring battery levels. The notification provides the quickest access to battery information.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Display Locations
+    
+    Battery status is accessible through:
+    
+    1. **System Tray**: Left-click the tray icon to view battery status
+    2. **Main Application**: Detailed battery information in the GUI
+    
+    <img src="https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28" alt="LibrePods Linux" />
+    
+    ### Usage
+    
+    - **Left-click** the tray icon: View current battery levels
+    - **Right-click** the tray icon: Access control menu with battery info
+    
+    The tray icon updates automatically as battery levels change, providing at-a-glance status without opening the full application.
+  </Tab>
+</Tabs>
+
+## Update Frequency
+
+AirPods send battery updates:
+- Automatically every 30-60 seconds while connected
+- Immediately when charging status changes
+- When a component is placed in or removed from the case
+
+LibrePods listens for these updates and refreshes the display in real-time.
+
+## Receiving Battery Notifications
+
+To receive battery status updates, you must request notifications after connecting:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+LibrePods automatically handles this when establishing a connection to your AirPods.
+
+## Battery Conservation Tips
+
+<CardGroup cols={2}>
+  <Card title="Use One AirPod" icon="battery-half">
+    Alternate between left and right to double your listening time
+  </Card>
+  <Card title="Lower Volume" icon="volume-low">
+    Higher volumes drain battery faster - keep it at 60-70% for optimal battery life
+  </Card>
+  <Card title="Disable Features" icon="toggle-off">
+    Turn off ANC, Conversational Awareness, and Head Gestures when not needed
+  </Card>
+  <Card title="Keep Firmware Updated" icon="arrow-up">
+    Apple firmware updates often include battery optimizations
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Battery percentage not showing">
+    **Check these items:**
+    
+    1. Verify AirPods are connected via Bluetooth
+    2. Ensure LibrePods has sent the notification request packet
+    3. Wait up to 60 seconds for the first battery update
+    4. Try disconnecting and reconnecting your AirPods
+    
+    **On Android:**
+    - Check that the LibrePods notification is not dismissed
+    - Verify the app has notification permissions
+    - Ensure battery optimization is disabled for LibrePods
+    
+    **On Linux:**
+    - Check that the LibrePods service is running
+    - Verify the tray icon is visible in your system tray
+  </Accordion>
+  
+  <Accordion title="Battery level is inaccurate">
+    Battery percentage can be temporarily inaccurate due to:
+    
+    1. **Initial connection**: Wait 30-60 seconds after connecting for accurate readings
+    2. **Rapid charging/discharging**: Battery percentage may lag during fast charging
+    3. **Temperature extremes**: Battery sensors are less accurate in very cold or hot conditions
+    
+    **To recalibrate:**
+    1. Fully charge your AirPods and case to 100%
+    2. Use them until completely drained
+    3. Charge back to 100% without interruption
+  </Accordion>
+  
+  <Accordion title="Case battery always shows 0% or disconnected">
+    This is normal if:
+    
+    1. AirPods are not in the case - the case doesn't report battery when empty
+    2. Case is completely dead - put it on a charger
+    3. Case lid is closed - open the lid while AirPods are inside to get case battery
+    
+    **If issue persists:**
+    - Clean the charging contacts on both AirPods and case
+    - Reset your AirPods by holding the case button for 15 seconds
+  </Accordion>
+  
+  <Accordion title="Battery drains faster on non-Apple devices">
+    This is usually **not** true, but can feel that way because:
+    
+    1. **No battery optimization**: Apple devices put AirPods in low-power mode more aggressively
+    2. **Feature availability**: You may be using features more often because they're newly accessible
+    3. **Connection issues**: Poor Bluetooth connection causes increased power usage
+    
+    **To improve battery life:**
+    - Keep your device and AirPods close together (< 10 meters)
+    - Disable features you're not actively using
+    - Ensure your AirPods firmware is up to date
+  </Accordion>
+</AccordionGroup>
+
+## Expected Battery Life
+
+<Note>
+  These are approximate battery life estimates under typical usage conditions.
+</Note>
+
+| Device | Listening Time | Talk Time | With Case |
+|--------|----------------|-----------|----------|
+| AirPods Pro (2nd Gen) | Up to 6 hours | Up to 4.5 hours | Up to 30 hours |
+| AirPods Pro (3rd Gen) | Up to 6 hours | Up to 4.5 hours | Up to 30 hours |
+| AirPods Max | Up to 20 hours | Up to 20 hours | N/A |
+| AirPods 4 | Up to 5 hours | Up to 3 hours | Up to 24 hours |
+| AirPods 3 | Up to 6 hours | Up to 4 hours | Up to 30 hours |
+
+### Factors Affecting Battery Life
+
+- **Active Noise Cancellation**: Reduces battery life by ~20%
+- **Transparency Mode**: Reduces battery life by ~10%
+- **Volume Level**: Higher volumes consume more power
+- **Conversational Awareness**: Minimal impact (~5%)
+- **Head Gestures**: Minimal impact when not actively used
+- **Temperature**: Cold weather significantly reduces battery capacity
+
+## Device Compatibility
+
+| Device | Battery Monitoring |
+|--------|-------------------|
+| AirPods Pro (2nd Gen) | ✅ Full support (L, R, Case) |
+| AirPods Pro (3rd Gen) | ✅ Full support (L, R, Case) |
+| AirPods Max | ✅ Full support |
+| AirPods 4 | ✅ Full support (L, R, Case) |
+| AirPods 3 | ✅ Full support (L, R, Case) |
+| AirPods 2 | ✅ Full support (L, R, Case) |
+| AirPods 1 | ✅ Should work (untested) |
+
+<Info>
+  Battery monitoring is one of the most universally supported features and works identically across all AirPods models.
+</Info>

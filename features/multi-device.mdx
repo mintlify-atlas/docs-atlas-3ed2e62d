@@ -1,0 +1,321 @@
+---
+title: Multi-Device Connectivity
+description: Connect your AirPods to two devices simultaneously with seamless switching
+icon: mobile-screen
+---
+
+## Overview
+
+Multi-device connectivity allows you to connect your AirPods to up to two devices at the same time, with seamless audio switching between them. This feature provides the same experience you get between Apple devices, but now works between your Android phone and Linux computer, or any combination of compatible devices.
+
+<Info>
+  Multi-device connectivity requires spoofing the Apple Device ID. This feature is marked with an asterisk (\*) in the README.
+</Info>
+
+## How It Works
+
+When multi-device connectivity is enabled, your AirPods maintain active Bluetooth connections to two devices simultaneously:
+
+- **Audio and control** work on both devices
+- **Automatic switching** when you start playing audio on either device
+- **Seamless handoff** with the same "Move to [Device]" notification Apple devices show
+- **Shared notifications** so you know when the other device takes over
+
+### Handoff Behavior
+
+When you start playing audio on one device while the other is active:
+
+1. The currently playing device pauses
+2. The AirPods switch audio connection to the new device
+3. The new device shows a popup: "AirPods connected"
+4. The previous device shows: "[Other Device] took over AirPods" (similar to Apple's "Move to iPhone" message)
+
+## Prerequisites
+
+### Apple Device ID Requirement
+
+Multi-device connectivity requires the Bluetooth Device ID to be set to Apple's vendor ID:
+
+<Tabs>
+  <Tab title="Android">
+    Enable **"Act as Apple device"** in LibrePods settings.
+    
+    
+    
+    <Warning>
+      Root with Xposed is required on most Android devices. ColorOS/OxygenOS 16 users need root for multi-device connectivity.
+    </Warning>
+  </Tab>
+  
+  <Tab title="Linux">
+    Edit `/etc/bluetooth/main.conf` and add:
+    
+    ```conf
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    Restart Bluetooth service:
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    You may need to re-pair your AirPods after this change.
+  </Tab>
+</Tabs>
+
+### Supported Device Combinations
+
+You can connect two devices from this list:
+
+- Android device with LibrePods (with Apple Device ID enabled)
+- Linux computer with LibrePods (with Apple Device ID set)
+- Any Apple device (iPhone, iPad, Mac)
+
+<Note>
+  Yes, you can use multi-device connectivity between your Android phone and Linux computer, or between either of those and an actual Apple device!
+</Note>
+
+## Setup
+
+<Steps>
+  <Step title="Enable Apple Device ID on both devices">
+    Follow the platform-specific instructions above to set the Device ID to `004C:0000:0000` on both devices you want to connect.
+  </Step>
+  
+  <Step title="Pair AirPods with first device">
+    Connect your AirPods to the first device normally through Bluetooth settings.
+  </Step>
+  
+  <Step title="Pair AirPods with second device">
+    Without disconnecting from the first device, pair your AirPods with the second device.
+    
+    The first device should remain connected - you'll now have two simultaneous connections.
+  </Step>
+  
+  <Step title="Test switching">
+    Play audio on one device, then start playing on the other. You should see seamless switching with notifications on both devices.
+  </Step>
+</Steps>
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Features
+    
+    - Automatic audio switching between devices
+    - Popup notification when AirPods connect
+    - Notification when another device takes over
+    - Shared control of noise control modes
+    - Synchronized battery status
+    
+    ### Popups
+    
+    
+    
+    When the other device takes over, Android shows a notification similar to Apple's "Move to iPhone" message, indicating which device now has control.
+    
+    ### Known Behaviors
+    
+    - Both devices can see battery status
+    - Noise control changes on one device are reflected on the other
+    - Only the active device (currently playing audio) can control playback
+    - The inactive device maintains connection but has limited control
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Features
+    
+    - Seamless handoff from/to other devices
+    - Maintained connection even when not active
+    - Shared battery monitoring
+    - Control retention when becoming active device
+    
+    ### Behavior
+    
+    The Linux app handles multi-device scenarios gracefully:
+    - Tray icon updates to show when another device is active
+    - Controls automatically re-enable when you start playing audio
+    - No manual switching required
+    
+    <img src="https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28" alt="LibrePods Linux" />
+  </Tab>
+</Tabs>
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Phone + Computer" icon="mobile-screen">
+    Stay connected to both your phone and computer - take calls on your phone while listening to music on your PC
+  </Card>
+  
+  <Card title="Work + Personal" icon="briefcase">
+    Connect to both work and personal devices, switching seamlessly between meetings and personal calls
+  </Card>
+  
+  <Card title="Android + Mac" icon="laptop">
+    Use your Android phone with your work Mac - get the best of both ecosystems
+  </Card>
+  
+  <Card title="Shared Workstation" icon="desktop">
+    Switch between laptop and desktop without manual re-pairing
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Can only connect to one device at a time">
+    **Most common cause**: Apple Device ID not set on both devices.
+    
+    **Solution:**
+    
+    1. Verify `DeviceID = bluetooth:004C:0000:0000` on Linux (check `/etc/bluetooth/main.conf`)
+    2. Verify "Act as Apple device" is enabled on Android
+    3. Restart Bluetooth on both devices
+    4. Re-pair AirPods with both devices
+    
+    <Warning>
+      Both devices must have the Apple Device ID set. If even one device uses a normal Bluetooth ID, multi-device won't work.
+    </Warning>
+  </Accordion>
+  
+  <Accordion title="Switching doesn't work automatically">
+    **Check these items:**
+    
+    1. Both devices are actively connected (check Bluetooth settings)
+    2. You're not just pausing on one device - you must **start playing** on the other
+    3. Both devices have LibrePods running (or the device is a real Apple device)
+    4. AirPods firmware is up to date
+    
+    **Known limitation**: Some media players don't properly signal audio start. Try a different player app.
+  </Accordion>
+  
+  <Accordion title="Frequent disconnections with two devices">
+    This can happen due to:
+    
+    1. **Bluetooth interference**: Keep devices close to AirPods (< 10 meters)
+    2. **Too many Bluetooth devices**: Disconnect other unused Bluetooth devices
+    3. **Missing Apple-specific packets**: LibrePods may not fully replicate all Apple behaviors
+    
+    **Workarounds:**
+    - Keep both devices and AirPods in close proximity
+    - Avoid areas with heavy Wi-Fi/Bluetooth traffic
+    - Update AirPods firmware
+    - If one device is Apple, put it closer to the AirPods
+  </Accordion>
+  
+  <Accordion title="One device always takes priority">
+    **This is normal behavior** - the device currently playing audio has priority.
+    
+    If one device seems to always grab control:
+    
+    1. Check if that device has auto-play enabled
+    2. Some apps (Spotify, YouTube) automatically resume when connection is detected
+    3. Disable auto-play on apps you don't want taking over
+    
+    **To force switch**: Start playing audio on the device you want to use. It should take over within 1-2 seconds.
+  </Accordion>
+  
+  <Accordion title="Controls don't work on either device">
+    When two devices are connected, control permissions can get confused.
+    
+    **Solution:**
+    
+    1. Send "Owns Connection" command from the device you want to control from:
+       ```plaintext
+       04 00 04 00 09 00 06 01 00 00 00
+       ```
+       (LibrePods sends this automatically when you start playback)
+    
+    2. Disconnect and reconnect AirPods
+    3. Try playing audio on one device to establish control
+  </Accordion>
+</AccordionGroup>
+
+## Technical Details
+
+### Owns Connection Command
+
+The "Owns Connection" control (opcode `0x06`) determines which device has primary control:
+
+```plaintext
+04 00 04 00 09 00 06 [setting] 00 00 00
+```
+
+| Setting | Byte Value |
+|---------|------------|
+| Own | `0x01` |
+| Don't Own | `0x00` |
+
+LibrePods automatically sends this when you start playing audio, claiming ownership for your device.
+
+### Connection Architecture
+
+Both devices maintain:
+- **A2DP profile**: For audio streaming
+- **HFP profile**: For calls and basic controls  
+- **L2CAP PSM 0x1001**: For AAP protocol (battery, settings, etc.)
+
+When you play audio:
+1. Your device claims ownership (sends `0x06 0x01`)
+2. A2DP connection switches to your device
+3. The other device receives notification of the switch
+4. Your device now handles all audio and controls
+
+## Limitations
+
+<Warning>
+  **Known Limitations**
+  
+  - Maximum 2 devices simultaneously
+  - Both devices must have Apple Device ID set
+  - May cause more frequent disconnections than single-device mode
+  - Some features may behave unexpectedly when switching
+  - Not all AirPods models have been tested (confirmed working on AirPods Pro 2)
+</Warning>
+
+## Device Compatibility
+
+| AirPods Model | Multi-Device Support |
+|---------------|----------------------|
+| AirPods Pro (2nd Gen) | ✅ Fully supported and tested |
+| AirPods Pro (3rd Gen) | ✅ Should work (same hardware) |
+| AirPods Max | ⚠️ May work (untested) |
+| AirPods 4 | ⚠️ May work (untested) |
+| AirPods 3 | ⚠️ May work (untested) |
+| AirPods 1 & 2 | ❌ Likely not supported |
+
+<Note>
+  Multi-device connectivity is a relatively new feature even on Apple devices. Older AirPods models may not support it in hardware.
+</Note>
+
+## Privacy & Security
+
+<Info>
+  Multi-device connectivity does not share data between your devices. Each device maintains its own separate connection to the AirPods.
+</Info>
+
+- No data is transmitted between the two connected devices
+- Each device only receives audio and control data from the AirPods
+- Settings changes (noise control, etc.) are synchronized via the AirPods, not device-to-device
+- Battery status is broadcast by the AirPods to all connected devices
+
+## Related Features
+
+- **[Noise Control](/features/noise-control)**: Settings sync across devices
+- **[Battery Monitoring](/features/battery-monitoring)**: Visible on all connected devices
+- **[Ear Detection](/features/ear-detection)**: Works the same regardless of which device is active
+
+## Future Improvements
+
+Potential enhancements:
+
+- Support for 3+ devices (hardware limitation, unlikely)
+- Better control arbitration between devices
+- Unified settings sync across all your devices
+- Automatic device prioritization based on usage patterns
+
+<Note>
+  LibrePods is open source! Contributions to improve multi-device support are welcome.
+</Note>

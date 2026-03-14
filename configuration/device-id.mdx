@@ -1,0 +1,371 @@
+---
+title: VendorID Spoofing
+description: Configure your device to identify as an Apple product for enhanced features
+---
+
+## Overview
+
+By changing your device's Bluetooth Device ID (DID) profile to match Apple's VendorID (`0x004C`), you can unlock several premium features that Apple normally restricts to their ecosystem. This technique allows non-Apple devices to access multi-device connectivity, hearing aid features, and advanced accessibility settings.
+
+<Note>
+  This is **VendorID spoofing** at the Bluetooth SDP (Service Discovery Protocol) level. It affects how your device identifies itself to connected Bluetooth accessories, not how it appears to other devices on the network.
+</Note>
+
+## Why VendorID Spoofing?
+
+AirPods query the connected device's VendorID via Bluetooth SDP. When they detect Apple's VendorID (`0x004C`), they enable additional features:
+
+- **Multi-device connectivity** (up to 2 simultaneous connections)
+- **Hearing aid customization** and audiogram support
+- **Advanced accessibility settings** (headphone accommodation, custom transparency)
+- **Seamless handoff notifications** ("Move to iPhone" style popups)
+- **Enhanced compatibility** for certain control commands
+
+<Warning>
+  Some features work without VendorID spoofing, including basic noise control, battery status, and ear detection. VendorID spoofing is only required for the advanced features listed above.
+</Warning>
+
+## Configuration Format
+
+The Device ID configuration uses this format:
+
+```plaintext
+DeviceID = bluetooth:004C:0000:0000
+```
+
+<ParamField path="bluetooth" type="protocol">
+  Specifies this is a Bluetooth device ID
+</ParamField>
+
+<ParamField path="004C" type="VendorID">
+  Apple Inc.'s USB Vendor ID (0x004C)
+</ParamField>
+
+<ParamField path="0000" type="ProductID">
+  Product ID (typically 0x0000 for generic)
+</ParamField>
+
+<ParamField path="0000" type="Version">
+  Product version (typically 0x0000)
+</ParamField>
+
+## Platform-Specific Instructions
+
+### Linux (BlueZ)
+
+On Linux systems using BlueZ, modify the main Bluetooth configuration file:
+
+<Steps>
+  <Step title="Open configuration file">
+    Edit `/etc/bluetooth/main.conf` with root privileges:
+    
+    ```bash
+    sudo nano /etc/bluetooth/main.conf
+    ```
+  </Step>
+  
+  <Step title="Add DeviceID line">
+    Add or modify the `DeviceID` line in the `[General]` section:
+    
+    ```ini
+    [General]
+    # ... other settings ...
+    
+    # Spoof Apple VendorID for AirPods features
+    DeviceID = bluetooth:004C:0000:0000
+    
+    # ... other settings ...
+    ```
+  </Step>
+  
+  <Step title="Restart Bluetooth service">
+    Apply changes by restarting the Bluetooth service:
+    
+    <CodeGroup>
+    ```bash systemd
+    sudo systemctl restart bluetooth
+    ```
+    
+    ```bash init.d
+    sudo service bluetooth restart
+    ```
+    </CodeGroup>
+  </Step>
+  
+  <Step title="Verify changes">
+    Check that the VendorID is applied:
+    
+    ```bash
+    sdptool browse local | grep -A 5 "Device ID"
+    ```
+    
+    You should see output containing:
+    ```plaintext
+    Vendor ID: 0x004c (76)
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  **Persistence**: This configuration persists across reboots. You only need to set it once.
+</Note>
+
+### Android
+
+Android implementation requires either root access or specific ROM support.
+
+<Tabs>
+  <Tab title="LibrePods App (Recommended)">
+    The LibrePods Android app provides a toggle for VendorID spoofing:
+    
+    <Steps>
+      <Step title="Open app settings">
+        Launch LibrePods and navigate to **Settings**
+      </Step>
+      
+      <Step title="Enable Apple device mode">
+        Toggle on **"Act as Apple device"**
+        
+        <Note>
+          This requires root access via Xposed Framework. See [Android Setup](/installation/android) for requirements.
+        </Note>
+      </Step>
+      
+      <Step title="Reconnect AirPods">
+        Disconnect and reconnect your AirPods for changes to take effect
+      </Step>
+    </Steps>
+    
+    The app uses an Xposed hook to modify the DID profile at runtime.
+  </Tab>
+  
+  <Tab title="Manual Modification (Advanced)">
+    For advanced users with root access:
+    
+    <Warning>
+      Manual modification can break Bluetooth functionality if done incorrectly. Only proceed if you understand the risks.
+    </Warning>
+    
+    1. **Locate Bluetooth config**: Usually `/system/etc/bluetooth/bt_stack.conf` or `/vendor/etc/bluetooth/bt_stack.conf`
+    
+    2. **Modify DID values**:
+       ```ini
+       # Device ID Profile
+       BtaDid_VendorId=0x004C
+       BtaDid_ProductId=0x0000
+       BtaDid_Version=0x0000
+       ```
+    
+    3. **Remount system as read-write** (if needed)
+    
+    4. **Reboot device**
+    
+    <Note>
+      Configuration locations vary by Android version and ROM. Some systems use databases instead of config files.
+    </Note>
+  </Tab>
+  
+  <Tab title="ColorOS/OxygenOS 16">
+    ColorOS and OxygenOS 16 include native support:
+    
+    <Note>
+      On ColorOS/OxygenOS 16, some features work without root. However, full functionality (hearing aid, custom transparency, Bluetooth multipoint) still requires root access.
+    </Note>
+    
+    Features that work without root on ColorOS/OxygenOS 16:
+    - Noise control mode switching
+    - Conversational awareness
+    - Ear detection
+    - Basic customizations
+  </Tab>
+</Tabs>
+
+### macOS / iOS
+
+<Note>
+  VendorID spoofing is **not needed** on macOS or iOS - these are already Apple devices and include the correct VendorID.
+</Note>
+
+If you're using LibrePods on macOS (unusual, since macOS already has native AirPods support), the VendorID is already set correctly.
+
+### Windows
+
+Windows support for LibrePods is currently limited. VendorID modification requires:
+
+<Steps>
+  <Step title="Third-party Bluetooth stack">
+    Windows does not expose DID configuration in the standard Bluetooth stack. You'll need tools like:
+    - **Bluetooth Command Line Tools** (commercial)
+    - **Bluetooth development SDKs**
+  </Step>
+  
+  <Step title="Registry modification (experimental)">
+    Some users have reported success modifying registry keys under:
+    ```
+    HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters
+    ```
+    
+    <Warning>
+      Modifying Windows registry can cause system instability. No official method is documented.
+    </Warning>
+  </Step>
+</Steps>
+
+<Note>
+  Windows LibrePods support is under development. Check [GitHub discussions](https://github.com/kavishdevar/librepods/discussions) for updates.
+</Note>
+
+## Features Enabled by VendorID Spoofing
+
+### Multi-Device Connectivity
+
+With Apple VendorID, AirPods support connecting to **two devices simultaneously**:
+
+- Audio and control work on both devices
+- Seamless switching between devices
+- Android shows popup when another device takes over
+- Notification matches Apple's "Move to iPhone" behavior
+
+<Note>
+  Both devices must present Apple VendorID for simultaneous dual-device connectivity.
+</Note>
+
+### Hearing Aid Features
+
+Complete hearing aid customization becomes available:
+
+- Import and apply audiogram results
+- Adjust per-frequency amplification (8-band EQ)
+- Balance left/right audio
+- Configure hearing aid profiles
+
+See [Accessibility Settings](/configuration/accessibility) for details.
+
+### Advanced Transparency Customization
+
+Access to all transparency mode parameters:
+
+- Amplification level (0-2)
+- Tone adjustment (0-2)
+- Conversation boost (on/off)
+- Ambient noise reduction (0-1)
+- Per-ear customization
+
+See [Accessibility Settings](/configuration/accessibility) for packet formats.
+
+## Verification
+
+To verify VendorID spoofing is working:
+
+### Linux
+
+```bash
+sdptool browse local | grep -A 10 "Device ID"
+```
+
+Expected output:
+```plaintext
+Service Name: Device ID
+Service RecHandle: 0x10009
+Service Class ID List:
+  "PnP Information" (0x1200)
+Vendor ID: 0x004c (76)
+Product ID: 0x0000 (0)
+Version: 0x0000 (0)
+```
+
+### Android
+
+Connect your AirPods and check for features:
+
+1. Try enabling **Hearing Aid** in LibrePods settings
+2. Check if **Custom Transparency** options appear
+3. Test connecting a second device simultaneously
+
+If these features work, VendorID spoofing is active.
+
+### Protocol Level
+
+Monitor the AAP protocol handshake for Apple-specific feature packets:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+This packet (which enables Adaptive Transparency and Conversational Awareness during audio playback) is typically only sent to Apple devices.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Features still don't work after setting VendorID">
+    1. Verify VendorID is actually applied (use verification commands)
+    2. **Unpair and re-pair** your AirPods after changing VendorID
+    3. Ensure your AirPods firmware supports the feature (AirPods Pro 2 recommended)
+    4. Check that you've sent required initialization packets (handshake + feature enablement)
+  </Accordion>
+  
+  <Accordion title="Bluetooth stops working after modification">
+    On Linux:
+    ```bash
+    sudo nano /etc/bluetooth/main.conf
+    # Remove or comment out the DeviceID line
+    sudo systemctl restart bluetooth
+    ```
+    
+    On Android: Use the LibrePods app to toggle off "Act as Apple device"
+  </Accordion>
+  
+  <Accordion title="Multi-device connectivity not working">
+    **Both devices** must present Apple VendorID. If only one device spoofs VendorID, multipoint will not work. Additionally, verify both connections are fully initialized with the AAP handshake.
+  </Accordion>
+  
+  <Accordion title="Changes don't persist after reboot">
+    On Linux: Verify you edited `/etc/bluetooth/main.conf` (not a temporary file)
+    
+    On Android: Some ROMs reset DID on boot. Use the LibrePods app's persistent hook method instead of manual file editing.
+  </Accordion>
+</AccordionGroup>
+
+## Ethical Considerations
+
+<Warning>
+  **Legal and Ethical Notes**:
+  
+  - VendorID spoofing is used here solely to access features **on hardware you own** (your AirPods)
+  - This is not circumventing DRM or accessing unauthorized services
+  - You are enabling features that the hardware supports but are artificially restricted by software
+  - Similar to running Linux on a locked-down device you own
+  
+  This documentation is provided for educational purposes and to promote device ownership rights.
+</Warning>
+
+## Additional Configuration
+
+After setting VendorID, you may need to send additional initialization packets:
+
+### Feature Enablement Packet
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+This enables:
+- Adaptive Transparency during audio playback
+- Conversational Awareness during audio playback
+
+### Allow Off Mode
+
+```plaintext
+04 00 04 00 09 00 34 01 00 00 00
+```
+
+Required for newer firmware to allow "Off" in noise control cycling.
+
+See [Setup Guide](/protocol/handshake) for complete initialization sequence.
+
+## Related Documentation
+
+- [Android Setup](/installation/android) - Root requirements and Xposed setup
+- [Linux Setup](/installation/linux) - Complete Linux configuration
+- [Accessibility Settings](/configuration/accessibility) - Features unlocked by VendorID spoofing
+- [Multi-Device Setup](/features/multi-device) - Configuring simultaneous connections

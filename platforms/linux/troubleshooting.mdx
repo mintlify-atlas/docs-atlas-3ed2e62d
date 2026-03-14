@@ -1,0 +1,630 @@
+---
+title: "Linux Troubleshooting"
+description: "Common issues and solutions for LibrePods on Linux"
+---
+
+This guide covers common issues you may encounter when using LibrePods on Linux and how to resolve them.
+
+## Media Controls Not Working
+
+If tap gestures on your AirPods don't control media playback (play/pause/skip), you need to enable AVRCP support.
+
+### Identify Your Audio Stack
+
+First, determine whether you're using PipeWire or PulseAudio:
+
+```bash
+# Check if PipeWire is running
+pactl info | grep "Server Name"
+```
+
+**Output examples:**
+- `Server Name: PulseAudio (on PipeWire)` → You're using PipeWire
+- `Server Name: pulseaudio` → You're using PulseAudio
+
+Or check processes:
+
+```bash
+ps aux | grep -E "pipewire|pulseaudio" | grep -v grep
+```
+
+### PipeWire Solution
+
+<Steps>
+  <Step title="Create WirePlumber Config Directory">
+    ```bash
+    mkdir -p ~/.config/wireplumber/wireplumber.conf.d
+    ```
+  </Step>
+
+  <Step title="Create AVRCP Configuration">
+    Create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf`:
+    
+    ```conf
+    monitor.bluez.properties = {
+      # Enable dummy AVRCP player for proper media control support
+      # This is required for AirPods and other devices to send play/pause/skip commands
+      bluez5.dummy-avrcp-player = true
+    }
+    ```
+  </Step>
+
+  <Step title="Restart WirePlumber">
+    ```bash
+    systemctl --user restart wireplumber
+    ```
+    
+    Verify it restarted successfully:
+    
+    ```bash
+    systemctl --user status wireplumber
+    ```
+  </Step>
+
+  <Step title="Test Media Controls">
+    Play some music and try using the tap gestures on your AirPods.
+  </Step>
+</Steps>
+
+<Warning>
+  **Do NOT run `mpris-proxy` with PipeWire!**
+  
+  If you previously enabled it, disable it now:
+  
+  ```bash
+  systemctl --user disable --now mpris-proxy
+  ```
+  
+  Running both WirePlumber AVRCP and mpris-proxy will cause conflicts and break media controls.
+</Warning>
+
+### PulseAudio Solution
+
+<Steps>
+  <Step title="Enable MPRIS Proxy">
+    ```bash
+    systemctl --user enable --now mpris-proxy
+    ```
+  </Step>
+
+  <Step title="Verify Service Status">
+    ```bash
+    systemctl --user status mpris-proxy
+    ```
+    
+    Should show "active (running)".
+  </Step>
+
+  <Step title="Check for MPRIS Players">
+    ```bash
+    dbus-send --session --print-reply \
+              --dest=org.freedesktop.DBus \
+              /org/freedesktop/DBus \
+              org.freedesktop.DBus.ListNames | grep mpris
+    ```
+    
+    Should list your media players.
+  </Step>
+</Steps>
+
+## Connection Issues
+
+### AirPods Won't Connect
+
+<AccordionGroup>
+  <Accordion title="Bluetooth service not running">
+    **Check Bluetooth status:**
+    
+    ```bash
+    sudo systemctl status bluetooth
+    ```
+    
+    **Start if needed:**
+    
+    ```bash
+    sudo systemctl start bluetooth
+    sudo systemctl enable bluetooth
+    ```
+  </Accordion>
+
+  <Accordion title="AirPods not paired">
+    **Pair using bluetoothctl:**
+    
+    ```bash
+    bluetoothctl
+    [bluetooth]# power on
+    [bluetooth]# agent on
+    [bluetooth]# default-agent
+    [bluetooth]# scan on
+    ```
+    
+    Put AirPods in pairing mode (hold button on case), then:
+    
+    ```bash
+    [bluetooth]# pair XX:XX:XX:XX:XX:XX
+    [bluetooth]# trust XX:XX:XX:XX:XX:XX
+    [bluetooth]# connect XX:XX:XX:XX:XX:XX
+    ```
+  </Accordion>
+
+  <Accordion title="BlueZ version too old">
+    **Check BlueZ version:**
+    
+    ```bash
+    bluetoothctl --version
+    ```
+    
+    LibrePods requires BlueZ 5.50 or higher. Update if needed:
+    
+    <CodeGroup>
+    ```bash Arch Linux
+    sudo pacman -Syu bluez
+    ```
+    
+    ```bash Debian/Ubuntu
+    sudo apt update && sudo apt upgrade bluez
+    ```
+    
+    ```bash Fedora
+    sudo dnf update bluez
+    ```
+    </CodeGroup>
+  </Accordion>
+</AccordionGroup>
+
+### AirPods Disconnect Immediately
+
+<AccordionGroup>
+  <Accordion title="DeviceID causing disconnect">
+    If you've set the DeviceID to Apple's vendor ID for hearing aid features, AirPods may disconnect because they expect certain Apple-specific protocols.
+    
+    **Temporary solution:**
+    
+    1. Comment out or remove the DeviceID line in `/etc/bluetooth/main.conf`:
+    
+    ```ini
+    [General]
+    # DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    2. Restart Bluetooth:
+    
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    3. Reconnect AirPods
+    
+    **Note:** This disables hearing aid features. Only enable DeviceID when configuring hearing aid settings, then revert.
+  </Accordion>
+
+  <Accordion title="Kernel Bluetooth stack issue">
+    Some kernel versions have Bluetooth stability issues.
+    
+    **Check kernel version:**
+    
+    ```bash
+    uname -r
+    ```
+    
+    **Update to latest kernel** (varies by distro):
+    
+    <CodeGroup>
+    ```bash Arch Linux
+    sudo pacman -Syu linux linux-headers
+    ```
+    
+    ```bash Ubuntu
+    sudo apt update && sudo apt upgrade linux-generic
+    ```
+    </CodeGroup>
+    
+    **Check Bluetooth kernel logs:**
+    
+    ```bash
+    sudo dmesg | grep -i bluetooth
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Build Issues
+
+### CMake Can't Find Qt6
+
+<AccordionGroup>
+  <Accordion title="Qt6 not installed">
+    Install Qt6 packages for your distribution (see [Setup guide](/platforms/linux/setup#required-dependencies)).
+  </Accordion>
+
+  <Accordion title="Qt6 in non-standard location">
+    Set the `CMAKE_PREFIX_PATH` to help CMake find Qt6:
+    
+    ```bash
+    cmake -DCMAKE_PREFIX_PATH=/path/to/qt6 ..
+    ```
+    
+    Common Qt6 locations:
+    - `/usr/lib/qt6`
+    - `/usr/lib/x86_64-linux-gnu/qt6`
+    - `/opt/qt6`
+  </Accordion>
+
+  <Accordion title="Multiple Qt versions installed">
+    Explicitly specify Qt version:
+    
+    ```bash
+    cmake -DQT_VERSION_MAJOR=6 ..
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Missing OpenSSL Headers
+
+```bash
+fatal error: openssl/ssl.h: No such file or directory
+```
+
+**Solution:**
+
+<CodeGroup>
+```bash Arch Linux
+sudo pacman -S openssl
+```
+
+```bash Debian/Ubuntu
+sudo apt-get install libssl-dev
+```
+
+```bash Fedora
+sudo dnf install openssl-devel
+```
+</CodeGroup>
+
+### Missing PulseAudio Development Files
+
+```bash
+fatal error: pulse/pulseaudio.h: No such file or directory
+```
+
+**Solution:**
+
+<CodeGroup>
+```bash Arch Linux
+sudo pacman -S libpulse
+```
+
+```bash Debian/Ubuntu
+sudo apt-get install libpulse-dev
+```
+
+```bash Fedora
+sudo dnf install pulseaudio-libs-devel
+```
+</CodeGroup>
+
+## Application Issues
+
+### LibrePods Won't Start
+
+<AccordionGroup>
+  <Accordion title="Missing Qt libraries at runtime">
+    **Check for missing libraries:**
+    
+    ```bash
+    ldd ./librepods | grep "not found"
+    ```
+    
+    **Install missing Qt6 runtime packages:**
+    
+    <CodeGroup>
+    ```bash Arch Linux
+    sudo pacman -S qt6-base qt6-connectivity qt6-multimedia
+    ```
+    
+    ```bash Debian/Ubuntu
+    sudo apt-get install qt6-base-private-dev libqt6core6
+    ```
+    </CodeGroup>
+  </Accordion>
+
+  <Accordion title="Segmentation fault on startup">
+    **Enable core dumps:**
+    
+    ```bash
+    ulimit -c unlimited
+    ./librepods
+    ```
+    
+    **Analyze with GDB:**
+    
+    ```bash
+    gdb ./librepods core
+    (gdb) bt
+    ```
+    
+    Report the backtrace on [GitHub Issues](https://github.com/kavishdevar/librepods/issues).
+  </Accordion>
+
+  <Accordion title="QML errors">
+    ```
+    QQmlApplicationEngine failed to load component
+    ```
+    
+    **Missing QML modules:**
+    
+    <CodeGroup>
+    ```bash Debian/Ubuntu
+    sudo apt-get install qml6-module-qtquick-controls \
+                         qml6-module-qtqml-workerscript \
+                         qml6-module-qtquick-templates \
+                         qml6-module-qtquick-layouts
+    ```
+    
+    ```bash Arch Linux
+    # Usually included in qt6-declarative
+    sudo pacman -S qt6-declarative
+    ```
+    </CodeGroup>
+  </Accordion>
+</AccordionGroup>
+
+### No System Tray Icon
+
+<AccordionGroup>
+  <Accordion title="GNOME missing AppIndicator extension">
+    **Install extension:**
+    
+    ```bash
+    # Debian/Ubuntu
+    sudo apt install gnome-shell-extension-appindicator
+    
+    # Arch Linux
+    sudo pacman -S gnome-shell-extension-appindicator
+    ```
+    
+    **Enable in GNOME Extensions app** or:
+    
+    ```bash
+    gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+    ```
+    
+    **Restart GNOME Shell:**
+    - Press `Alt+F2`
+    - Type `r` and press Enter
+  </Accordion>
+
+  <Accordion title="KDE Plasma tray hidden">
+    **Configure System Tray:**
+    
+    1. Right-click on system tray area
+    2. Select "Configure System Tray..."
+    3. Go to "Entries" tab
+    4. Find "LibrePods" and set to "Shown"
+    5. Click "Apply"
+  </Accordion>
+
+  <Accordion title="XFCE missing notification area">
+    **Add Notification Area plugin:**
+    
+    1. Right-click panel
+    2. Panel → Add New Items
+    3. Find and add "Notification Area"
+  </Accordion>
+</AccordionGroup>
+
+## Hearing Aid Issues
+
+### Hearing Aid Script Won't Connect
+
+<AccordionGroup>
+  <Accordion title="Python dependencies missing">
+    The hearing aid script may require additional Python packages:
+    
+    ```bash
+    pip3 install pybluez bleak
+    ```
+    
+    Or use your distribution's package manager:
+    
+    ```bash
+    # Debian/Ubuntu
+    sudo apt install python3-bluez python3-bleak
+    
+    # Arch Linux
+    sudo pacman -S python-pybluez python-bleak
+    ```
+  </Accordion>
+
+  <Accordion title="Permission denied on Bluetooth socket">
+    **Run with proper permissions:**
+    
+    ```bash
+    sudo python3 hearing_aid.py
+    ```
+    
+    **Or add your user to bluetooth group:**
+    
+    ```bash
+    sudo usermod -a -G bluetooth $USER
+    ```
+    
+    Log out and back in for group changes to take effect.
+  </Accordion>
+
+  <Accordion title="DeviceID not set">
+    AirPods require the DeviceID to be set to Apple's vendor ID for hearing aid features.
+    
+    **Set in `/etc/bluetooth/main.conf`:**
+    
+    ```ini
+    [General]
+    DeviceID = bluetooth:004C:0000:0000
+    ```
+    
+    **Restart Bluetooth:**
+    
+    ```bash
+    sudo systemctl restart bluetooth
+    ```
+    
+    **Re-pair AirPods** (they cache the DeviceID).
+  </Accordion>
+</AccordionGroup>
+
+### AirPods Disconnect During Hearing Aid Configuration
+
+This is expected behavior. AirPods disconnect when they don't receive all expected Apple-specific protocol messages.
+
+**Workarounds:**
+
+1. **Quick configuration**: Complete hearing aid setup as quickly as possible
+2. **Auto-reconnect**: The script handles automatic reconnection
+3. **Revert DeviceID**: After configuring, change DeviceID back:
+
+```bash
+sudo nano /etc/bluetooth/main.conf
+# Comment out: # DeviceID = bluetooth:004C:0000:0000
+sudo systemctl restart bluetooth
+```
+
+Hearing aid settings are stored on the AirPods, so they persist after reverting DeviceID.
+
+## Performance Issues
+
+### High CPU Usage
+
+<AccordionGroup>
+  <Accordion title="Qt graphics rendering">
+    Try different Qt rendering backends:
+    
+    ```bash
+    # Software rendering
+    QT_QUICK_BACKEND=software ./librepods
+    
+    # OpenGL
+    QT_QUICK_BACKEND=opengl ./librepods
+    ```
+  </Accordion>
+
+  <Accordion title="Bluetooth polling rate">
+    If LibrePods is polling too frequently, check for busy loops in logs:
+    
+    ```bash
+    ./librepods 2>&1 | grep -i "poll\|scan"
+    ```
+    
+    Report excessive polling on GitHub Issues.
+  </Accordion>
+</AccordionGroup>
+
+### Audio Latency
+
+AirPods may have noticeable audio latency on Linux due to Bluetooth codec limitations.
+
+**Check current codec:**
+
+```bash
+pactl list sinks | grep -A 20 "bluez"
+```
+
+**For PipeWire, try enabling higher quality codecs:**
+
+Edit `~/.config/pipewire/pipewire.conf.d/bluez.conf`:
+
+```conf
+bluez5.codecs = [ sbc sbc_xq aac ldac ]
+```
+
+Restart PipeWire:
+
+```bash
+systemctl --user restart pipewire pipewire-pulse
+```
+
+## Debug Logging
+
+Enable verbose logging to diagnose issues:
+
+### LibrePods Application Logs
+
+```bash
+QT_LOGGING_RULES="*.debug=true" ./librepods 2>&1 | tee librepods.log
+```
+
+### Bluetooth System Logs
+
+```bash
+# Real-time Bluetooth logs
+sudo journalctl -u bluetooth -f
+
+# Recent Bluetooth errors
+sudo journalctl -u bluetooth -p err -n 50
+```
+
+### BlueZ Debug Mode
+
+Edit `/etc/systemd/system/bluetooth.service.d/override.conf`:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/lib/bluetooth/bluetoothd -d
+```
+
+Reload and restart:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart bluetooth
+```
+
+<Warning>
+  Debug mode generates **extensive** logs. Disable it after troubleshooting to avoid log spam.
+</Warning>
+
+## Getting Help
+
+If these troubleshooting steps don't resolve your issue:
+
+<CardGroup cols={2}>
+  <Card title="GitHub Issues" icon="github" href="https://github.com/kavishdevar/librepods/issues">
+    Search existing issues or create a new one
+  </Card>
+  
+  <Card title="Include Logs" icon="file-lines">
+    Attach relevant logs when reporting issues:
+    - LibrePods application output
+    - Bluetooth service logs
+    - Build errors (if applicable)
+  </Card>
+  
+  <Card title="System Information" icon="microchip">
+    Include your system details:
+    - Linux distribution and version
+    - Kernel version (`uname -r`)
+    - BlueZ version
+    - Qt6 version
+    - AirPods model
+  </Card>
+  
+  <Card title="Pull Request" icon="code-pull-request" href="https://github.com/kavishdevar/librepods/pulls">
+    Contributions welcome! Submit fixes or improvements
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Setup Guide" icon="download" href="/platforms/linux/setup">
+    Return to the Linux setup guide
+  </Card>
+  <Card title="Features" icon="star" href="/introduction">
+    Explore all available features
+  </Card>
+  <Card title="Multi-device" icon="shuffle" href="/features/multi-device">
+    Setup seamless handoff between devices
+  </Card>
+  <Card title="Contributing" icon="code" href="/development/contributing">
+    Help improve LibrePods
+  </Card>
+</CardGroup>

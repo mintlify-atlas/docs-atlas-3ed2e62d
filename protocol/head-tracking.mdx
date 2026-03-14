@@ -1,0 +1,211 @@
+---
+title: 'Head Tracking'
+description: 'Access spatial audio head tracking sensor data for orientation and acceleration'
+---
+
+## Overview
+
+Head tracking allows applications to receive real-time sensor data from AirPods equipped with motion sensors. This data includes orientation and acceleration information, which can be used for spatial audio, fitness tracking, or interactive applications.
+
+<Note>
+  Head tracking is available on AirPods Pro (2nd generation), AirPods Max, and AirPods (3rd generation).
+</Note>
+
+## Starting Head Tracking
+
+To initiate head tracking and begin receiving sensor data, send this packet:
+
+```plaintext
+04 00 04 00 17 00 00 00 10 00 10 00 08 A1 02 42 0B 08 0E 10 02 1A 05 01 40 9C 00 00
+```
+
+### Start Packet Structure
+
+<ParamField path="Header" type="bytes">
+  Fixed header: `04 00 04 00 17 00`
+</ParamField>
+
+<ParamField path="Configuration" type="bytes">
+  Sensor configuration data: `00 00 10 00 10 00 08 A1 02 42 0B 08 0E 10 02 1A 05 01 40 9C 00 00`
+</ParamField>
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 17 00` | Head tracking command header |
+| 7-28 | `00 00 10 00 10 00 08 A1 02 42 0B 08 0E 10 02 1A 05 01 40 9C 00 00` | Tracking configuration |
+
+<Info>
+  Once initiated, the AirPods will begin streaming sensor data packets at a regular interval until you send the stop command.
+</Info>
+
+## Stopping Head Tracking
+
+To stop the sensor data stream, send this packet:
+
+```plaintext
+04 00 04 00 17 00 00 00 10 00 11 00 08 7E 10 02 42 0B 08 4E 10 02 1A 05 01 00 00 00 00
+```
+
+### Stop Packet Structure
+
+<ParamField path="Header" type="bytes">
+  Fixed header: `04 00 04 00 17 00`
+</ParamField>
+
+<ParamField path="Stop Configuration" type="bytes">
+  Stop command data: `00 00 10 00 11 00 08 7E 10 02 42 0B 08 4E 10 02 1A 05 01 00 00 00 00`
+</ParamField>
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 17 00` | Head tracking command header |
+| 7-29 | `00 00 10 00 11 00 08 7E 10 02 42 0B 08 4E 10 02 1A 05 01 00 00 00 00` | Stop configuration |
+
+## Sensor Data Packets
+
+Once head tracking is active, the AirPods stream sensor packets containing orientation and acceleration data.
+
+### Data Packet Structure
+
+Sensor data packets contain the following fields at specific byte offsets:
+
+| Field | Offset | Length (bytes) | Type | Description |
+|-------|--------|----------------|------|-------------|
+| Orientation 1 | 43 | 2 | int16 | Rotation around X-axis |
+| Orientation 2 | 45 | 2 | int16 | Rotation around Y-axis |
+| Orientation 3 | 47 | 2 | int16 | Rotation around Z-axis |
+| Horizontal Acceleration | 51 | 2 | int16 | Acceleration along horizontal plane |
+| Vertical Acceleration | 53 | 2 | int16 | Acceleration along vertical axis |
+
+<ResponseField name="Orientation 1" type="int16" required>
+  Rotation value around the X-axis (pitch). Values are typically in the range -32768 to 32767.
+</ResponseField>
+
+<ResponseField name="Orientation 2" type="int16" required>
+  Rotation value around the Y-axis (yaw). Values are typically in the range -32768 to 32767.
+</ResponseField>
+
+<ResponseField name="Orientation 3" type="int16" required>
+  Rotation value around the Z-axis (roll). Values are typically in the range -32768 to 32767.
+</ResponseField>
+
+<ResponseField name="Horizontal Acceleration" type="int16" required>
+  Acceleration along the horizontal plane. Values are typically in the range -32768 to 32767.
+</ResponseField>
+
+<ResponseField name="Vertical Acceleration" type="int16" required>
+  Acceleration along the vertical axis (up/down). Values are typically in the range -32768 to 32767.
+</ResponseField>
+
+### Data Interpretation
+
+The sensor values are 16-bit signed integers (little-endian) that represent:
+
+- **Orientation values**: Angular position or rotation rate in device-specific units
+- **Acceleration values**: Linear acceleration in device-specific units
+
+<Note>
+  The exact scaling factors and units for sensor data may vary by device model. Calibration may be required for accurate absolute measurements.
+</Note>
+
+## Example Implementation Flow
+
+### 1. Start Tracking
+
+Send the start packet:
+```plaintext
+04 00 04 00 17 00 00 00 10 00 10 00 08 A1 02 42 0B 08 0E 10 02 1A 05 01 40 9C 00 00
+```
+
+### 2. Receive Sensor Data
+
+Parse incoming packets to extract sensor values at the specified offsets:
+
+```plaintext
+[... packet data ...]
+   Byte 43-44: Orientation 1 (int16, little-endian)
+   Byte 45-46: Orientation 2 (int16, little-endian)
+   Byte 47-48: Orientation 3 (int16, little-endian)
+   Byte 51-52: Horizontal Acceleration (int16, little-endian)
+   Byte 53-54: Vertical Acceleration (int16, little-endian)
+```
+
+### 3. Process Data
+
+Example pseudocode for extracting orientation:
+
+```python
+def parse_sensor_data(packet):
+    # Extract 16-bit signed integers (little-endian)
+    orientation_x = int16_le(packet[43:45])
+    orientation_y = int16_le(packet[45:47])
+    orientation_z = int16_le(packet[47:49])
+    
+    accel_horizontal = int16_le(packet[51:53])
+    accel_vertical = int16_le(packet[53:55])
+    
+    return {
+        'orientation': (orientation_x, orientation_y, orientation_z),
+        'acceleration': (accel_horizontal, accel_vertical)
+    }
+```
+
+### 4. Stop Tracking
+
+When finished, send the stop packet:
+```plaintext
+04 00 04 00 17 00 00 00 10 00 11 00 08 7E 10 02 42 0B 08 4E 10 02 1A 05 01 00 00 00 00
+```
+
+## Use Cases
+
+### Spatial Audio
+
+Head tracking data enables immersive spatial audio experiences:
+- Track head rotation to adjust audio positioning
+- Create 3D soundscapes that remain fixed in space as the user moves
+- Enhance virtual reality or augmented reality audio
+
+### Fitness Tracking
+
+Acceleration data can be used for:
+- Counting head movements during exercises
+- Detecting nods or gestures
+- Tracking activity patterns
+
+### Interactive Applications
+
+Orientation data enables:
+- Head-controlled interfaces
+- Gesture recognition
+- Attention tracking
+
+## Implementation Considerations
+
+<Warning>
+  Head tracking generates continuous sensor data streams. Ensure your application can handle the data rate to avoid buffer overflows or connection issues.
+</Warning>
+
+<Info>
+  Always send the stop tracking packet when your application no longer needs sensor data to conserve battery life.
+</Info>
+
+### Performance Tips
+
+1. **Buffer Management**: Implement appropriate buffering to handle incoming sensor packets
+2. **Data Rate**: Be prepared to process packets at a high frequency (typically 50-100 Hz)
+3. **Battery Impact**: Minimize tracking duration to reduce power consumption
+4. **Calibration**: Consider implementing calibration routines for absolute measurements
+
+### Error Handling
+
+- Verify that the AirPods model supports head tracking before initiating
+- Handle connection interruptions gracefully
+- Implement timeouts for sensor data reception
+- Validate sensor values are within expected ranges
+
+## Related Features
+
+- [Spatial Audio Configuration](/protocol/head-tracking) - Audio rendering settings
+- [Device Capabilities](/protocol/proximity-pairing) - Query device sensor support
+- [Power Management](/protocol/battery) - Monitor battery impact of tracking

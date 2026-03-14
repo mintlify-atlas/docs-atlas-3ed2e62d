@@ -1,0 +1,185 @@
+---
+title: "Android Setup"
+description: "Get started with LibrePods on Android devices"
+---
+
+LibrePods requires Android 13 or higher and, for most devices, root access with Xposed Framework to work around a Bluetooth stack limitation.
+
+## Requirements
+
+<CardGroup cols={2}>
+  <Card title="Android Version" icon="android">
+    Android 13 (API 33) or higher
+  </Card>
+  <Card title="Root Access" icon="user-shield">
+    Magisk/KernelSU with Xposed (LSPosed recommended)
+  </Card>
+  <Card title="Device Architecture" icon="microchip">
+    ARM64 (arm64-v8a)
+  </Card>
+  <Card title="AirPods Models" icon="headphones">
+    AirPods Pro (2nd/3rd Gen), AirPods Max, or other models
+  </Card>
+</CardGroup>
+
+<Warning>
+  **ColorOS/OxygenOS 16 Exception**: If you're running ColorOS or OxygenOS 16, root is only required for:
+  - Customizing transparency mode
+  - Setting up hearing aid features
+  - Using Bluetooth Multipoint
+  
+  All other features (ANC, conversational awareness, ear detection, etc.) work without root on these ROMs.
+</Warning>
+
+## Installation
+
+<Steps>
+  <Step title="Download the APK">
+    Download the latest LibrePods APK from the [GitHub Releases](https://github.com/kavishdevar/librepods/releases) page.
+    
+    Look for the file named `librepods-v*.apk` under the latest release.
+  </Step>
+
+  <Step title="Install the Application">
+    Install the APK on your device:
+    
+    ```bash
+    adb install librepods-v*.apk
+    ```
+    
+    Or transfer the file to your device and install it manually through your file manager.
+  </Step>
+
+  <Step title="Install Root Module (Required for Most Devices)">
+    Download the Magisk/KernelSU module from the same release page:
+    
+    1. Download `librepods-magisk-v*.zip`
+    2. Open Magisk Manager or KernelSU Manager
+    3. Go to Modules → Install from storage
+    4. Select the downloaded zip file
+    5. Wait for installation to complete
+    
+    <Note>
+      The module patches the Bluetooth library (`libbluetooth_jni.so`) to fix an [Android Bluetooth stack bug](https://issuetracker.google.com/issues/371713238) that prevents L2CAP connections required for AirPods communication.
+    </Note>
+  </Step>
+
+  <Step title="Install Xposed Module (LSPosed)">
+    If you haven't already, install [LSPosed](https://github.com/LSPosed/LSPosed):
+    
+    1. Download LSPosed module for your root solution
+    2. Install it through Magisk/KernelSU
+    3. Reboot your device
+    4. Open LSPosed app
+    5. Enable the LibrePods module
+    6. Select "System Framework" as the scope
+    7. Reboot again
+    
+    <Warning>
+      The Xposed hook is required to enable the Device ID (DID) spoofing feature, which unlocks advanced features like hearing aid support and customized transparency mode.
+    </Warning>
+  </Step>
+
+  <Step title="Reboot Your Device">
+    After installing both the root module and enabling the Xposed module, reboot your device:
+    
+    ```bash
+    adb reboot
+    ```
+  </Step>
+
+  <Step title="Pair Your AirPods">
+    1. Open Android Bluetooth settings
+    2. Put your AirPods in pairing mode (hold the button on the case)
+    3. Select your AirPods from the available devices list
+    4. Wait for pairing to complete
+  </Step>
+
+  <Step title="Launch LibrePods">
+    Open the LibrePods app and grant all required permissions:
+    
+    - **Bluetooth**: Required for AirPods communication
+    - **Location**: Required by Android for Bluetooth scanning
+    - **Notifications**: For battery status and connection notifications
+    - **Nearby Devices**: For Bluetooth LE scanning (Android 12+)
+    
+    The app will automatically connect to your AirPods when they're in range.
+  </Step>
+</Steps>
+
+## Verification
+
+To verify your installation is working correctly:
+
+<AccordionGroup>
+  <Accordion title="Check Module Status">
+    1. Open Magisk/KernelSU Manager
+    2. Go to Modules
+    3. Verify "Bluetooth L2CAP workaround for AirPods" is enabled
+    4. Check for any error messages in the module logs
+  </Accordion>
+
+  <Accordion title="Check Xposed Hook">
+    1. Open LSPosed
+    2. Verify LibrePods is enabled with green checkmark
+    3. Ensure "System Framework" is in the scope
+    4. Check LSPosed logs for any hook errors
+  </Accordion>
+
+  <Accordion title="Test Connection">
+    1. Open LibrePods app
+    2. Put AirPods in your ears
+    3. Check if battery levels appear
+    4. Try switching noise control modes
+    5. Test ear detection by removing one AirPod
+  </Accordion>
+</AccordionGroup>
+
+## Optional: Install as System App
+
+To show the AirPods icon and battery status in Android Settings, you can install LibrePods as a system app using the root module:
+
+1. The root module automatically handles system app installation
+2. After installation, check Settings → Connected Devices → Bluetooth
+3. Your AirPods should show with the correct icon and battery levels
+
+## Enabling Advanced Features
+
+To unlock features like hearing aid, customized transparency mode, and multi-device connectivity, you need to enable the "Act as Apple Device" setting:
+
+<Steps>
+  <Step title="Open LibrePods Settings">
+    Launch the LibrePods app and navigate to Settings.
+  </Step>
+
+  <Step title="Enable Apple Device Mode">
+    Toggle on **"Act as Apple Device"**
+    
+    This changes the Device ID (DID) profile to report as an Apple device (VendorID: `004C`).
+  </Step>
+
+  <Step title="Re-pair AirPods (if needed)">
+    Some features may require re-pairing your AirPods after enabling this option.
+  </Step>
+</Steps>
+
+<Note>
+  This setting requires the Xposed module to be properly installed and activated.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quick Settings Tile" icon="grid-2" href="/platforms/android/quick-settings">
+    Add LibrePods to your Quick Settings panel
+  </Card>
+  <Card title="Home Screen Widgets" icon="table-cells" href="/platforms/android/widgets">
+    Install widgets for quick noise control access
+  </Card>
+  <Card title="Root Requirements" icon="info-circle" href="/platforms/android/root-requirements">
+    Understand why root is needed
+  </Card>
+  <Card title="Features" icon="star" href="/introduction">
+    Explore all available features
+  </Card>
+</CardGroup>

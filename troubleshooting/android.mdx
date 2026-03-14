@@ -1,0 +1,286 @@
+---
+title: Android Troubleshooting
+description: Solutions to Android-specific issues with LibrePods
+icon: android
+---
+
+## Root and Xposed Issues
+
+### Root Requirement
+
+<Warning>
+  **You must have a rooted device with Xposed to use LibrePods on Android**, except for ColorOS/OxygenOS 16 users (see below).
+</Warning>
+
+This requirement exists due to a critical bug in the Android Bluetooth stack.
+
+<Accordion title="Why is root required?">
+  LibrePods requires root access due to a [bug in the Android Bluetooth L2CAP implementation](https://issuetracker.google.com/issues/371713238). The bug prevents proper communication with AirPods features without system-level modifications.
+
+  **Requirements:**
+  - Rooted Android device
+  - Xposed framework installed
+  - Android 13 or higher (no known fix for Android versions below 13)
+
+  **There are no exceptions** to the root requirement until Google or your OEM provides a fix.
+
+  <Note>
+    Please help by upvoting the issue on the [Android Issue Tracker](https://issuetracker.google.com/issues/371713238). Click the **"+1" button** in the top right (next to "Hotlists"), but **DO NOT leave +1 comments**. Comment spam prevents developers from having technical discussions and may discourage Google developers from engaging with the issue.
+  </Note>
+</Accordion>
+
+<AccordionGroup>
+  <Accordion title="Xposed module not working">
+    <Steps>
+      <Step title="Verify Xposed is installed">
+        Ensure you have a working Xposed framework:
+        - LSPosed (recommended for modern devices)
+        - EdXposed
+        - Or another compatible Xposed implementation
+      </Step>
+      <Step title="Enable the LibrePods module">
+        1. Open your Xposed manager app
+        2. Go to the Modules section
+        3. Enable the LibrePods module
+        4. Reboot your device
+      </Step>
+      <Step title="Check module scope">
+        If using LSPosed, ensure the module is enabled for System Framework:
+        1. Long-press the LibrePods module in LSPosed
+        2. Select "System Framework" in the scope settings
+        3. Reboot
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Alternative: DID hook for extra features">
+    With Xposed, you can enable the **DID hook** to access additional features without needing to modify system Bluetooth configuration.
+
+    The DID hook allows LibrePods to present itself as an Apple device, enabling:
+    - Multi-device connectivity
+    - Customized transparency mode
+    - Hearing aid features
+    - Advanced accessibility settings
+
+    Enable it in LibrePods Settings → **"Act as Apple device"**
+  </Accordion>
+</AccordionGroup>
+
+## ColorOS/OxygenOS 16 Specific
+
+<Note>
+  If you're using **ColorOS/OxygenOS 16**, you have partial functionality without root!
+</Note>
+
+### What Works Without Root (ColorOS/OxygenOS 16)
+
+- ✅ Noise control mode switching (ANC, Transparency, Adaptive, Off)
+- ✅ Conversational awareness
+- ✅ Ear detection
+- ✅ Battery status
+- ✅ Basic customizations
+- ✅ Head gestures
+
+### What Still Requires Root (ColorOS/OxygenOS 16)
+
+- ❌ Customizing transparency mode
+- ❌ Setting up hearing aid features
+- ❌ Bluetooth Multipoint (multi-device connectivity)
+
+<Accordion title="Why does ColorOS/OxygenOS 16 work better?">
+  ColorOS/OxygenOS 16 includes fixes or patches to the Android Bluetooth stack that resolve the L2CAP bug affecting other Android versions. This allows basic LibrePods functionality without root access.
+
+  However, advanced features that require the device to identify as an Apple device still need root and the DID hook.
+</Accordion>
+
+## Android Bluetooth L2CAP Bug
+
+The core issue preventing LibrePods from working on non-rooted Android devices is a bug in Android's Bluetooth Low Energy (LE) L2CAP Credit Based Flow Control implementation.
+
+<AccordionGroup>
+  <Accordion title="Technical details">
+    **Issue:** [Android Issue Tracker #371713238](https://issuetracker.google.com/issues/371713238)
+
+    The bug prevents applications from establishing proper L2CAP connections required for advanced AirPods features. This affects:
+    - Noise control commands
+    - Feature configuration
+    - Real-time status updates
+    - Bidirectional communication with AirPods
+
+    **Workaround:** The Xposed module patches the Bluetooth stack at runtime to fix the L2CAP bug, enabling proper communication.
+  </Accordion>
+
+  <Accordion title="Previous solutions (no longer supported)">
+    LibrePods previously offered a non-Xposed method using OverlayFS to replace the Bluetooth library with a patched version. This approach was discontinued because:
+    
+    - Different devices handle OverlayFS differently
+    - Patched library compatibility varied across devices
+    - Xposed provides a more reliable and maintainable solution
+    
+    The Xposed approach is now the only supported method.
+  </Accordion>
+</AccordionGroup>
+
+## App-Specific Issues
+
+<AccordionGroup>
+  <Accordion title="AirPods icon not showing in Android Settings">
+    To display the AirPods icon and battery status in the Android Settings app:
+
+    <Steps>
+      <Step title="Install LibrePods as a system app">
+        Use the included root module to install LibrePods as a system application.
+      </Step>
+      <Step title="Reboot your device">
+        After installing as a system app, reboot for changes to take effect.
+      </Step>
+      <Step title="Reconnect AirPods">
+        Disconnect and reconnect your AirPods to refresh the Bluetooth connection.
+      </Step>
+    </Steps>
+
+    <Note>
+      This feature requires root access regardless of your Android version.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Notification or Quick Settings tile not appearing">
+    <Steps>
+      <Step title="Check notification permissions">
+        Ensure LibrePods has notification permissions enabled in Android Settings.
+      </Step>
+      <Step title="Add the Quick Settings tile manually">
+        1. Pull down the notification shade fully
+        2. Tap the edit/pencil icon
+        3. Drag the LibrePods tile into your active tiles
+      </Step>
+      <Step title="Verify AirPods are connected">
+        The notification and tile only appear when AirPods are actively connected.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Widget not updating">
+    If the LibrePods widget isn't showing current information:
+
+    <Steps>
+      <Step title="Check battery optimization">
+        1. Go to Android Settings → Apps → LibrePods
+        2. Tap "Battery"
+        3. Select "Unrestricted" or "Don't optimize"
+      </Step>
+      <Step title="Remove and re-add the widget">
+        Long-press the widget, remove it, then add it again from the widget menu.
+      </Step>
+      <Step title="Verify background access">
+        Ensure LibrePods has permission to run in the background.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="A2DP keeps reconnecting after removing AirPods">
+    <Note>
+      When you take both AirPods out, LibrePods automatically switches to the phone speaker. However, Android might keep trying to connect to the AirPods because the phone is still paired with them, even though the A2DP audio profile is not connected.
+    </Note>
+
+    LibrePods tries to disconnect the A2DP profile automatically when it detects the AirPods are out of your ears and Android has reconnected.
+
+    If this behavior is problematic:
+    - Manually disconnect AirPods from Bluetooth settings when not in use
+    - Put AirPods in the charging case to prevent automatic reconnection
+    - Adjust ear detection sensitivity in LibrePods settings
+  </Accordion>
+
+  <Accordion title="Cannot rename AirPods">
+    <Warning>
+      When renaming your AirPods through the app, you'll need to re-pair them with your phone for the name change to take effect. This is a limitation of how Bluetooth device naming works on Android.
+    </Warning>
+
+    To rename successfully:
+    1. Open LibrePods and change the AirPods name
+    2. Go to Android Settings → Bluetooth
+    3. Forget/unpair the AirPods
+    4. Put AirPods in pairing mode
+    5. Re-pair with your phone
+    6. The new name should now appear
+  </Accordion>
+</AccordionGroup>
+
+## Feature Problems
+
+<AccordionGroup>
+  <Accordion title="Hearing aid features not working">
+    Hearing aid features require both root access and the DID hook:
+
+    <Steps>
+      <Step title="Verify root and Xposed">
+        Ensure your device is rooted with Xposed framework installed.
+      </Step>
+      <Step title="Enable 'Act as Apple device'">
+        Go to LibrePods Settings and enable **"Act as Apple device"**. This activates the DID hook.
+      </Step>
+      <Step title="Set audiogram values">
+        Use the hearing aid configuration in LibrePods to set your audiogram values. The app doesn't provide a hearing test - you need existing audiogram results.
+      </Step>
+      <Step title="Reconnect AirPods">
+        After enabling the DID hook, disconnect and reconnect your AirPods.
+      </Step>
+    </Steps>
+
+    <Note>
+      LibrePods doesn't provide a way to take a hearing test because it requires much more precision. It's better to use an already available audiogram result from a professional hearing test.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Multi-device connectivity not working">
+    Multi-device connectivity (Bluetooth Multipoint) allows up to two devices to be simultaneously connected.
+
+    **Requirements:**
+    - Root access with Xposed
+    - "Act as Apple device" enabled in LibrePods settings
+    - Both devices must be properly configured
+
+    <Steps>
+      <Step title="Enable DID hook">
+        Go to LibrePods Settings → Enable **"Act as Apple device"**
+      </Step>
+      <Step title="Connect to first device">
+        Pair and connect your AirPods normally on your Android device.
+      </Step>
+      <Step title="Connect to second device">
+        While still connected to Android, pair the AirPods with a second device (another phone, tablet, or computer).
+      </Step>
+      <Step title="Test switching">
+        Play audio on one device, then start playing on the other. You should see a handoff notification.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Transparency mode customization not available">
+    Customizing transparency mode (amplification, balance, tone, conversation boost, ambient noise reduction) requires:
+
+    - Root access
+    - Xposed framework
+    - "Act as Apple device" enabled
+    - AirPods Pro 2nd gen or newer
+
+    If all requirements are met but it's still not available:
+    1. Verify your AirPods model supports this feature
+    2. Ensure firmware is up to date
+    3. Restart LibrePods and reconnect AirPods
+  </Accordion>
+</AccordionGroup>
+
+## Getting More Help
+
+If you're still experiencing issues:
+
+1. Check the [Common Issues](/troubleshooting/common-issues) page for platform-independent solutions
+2. Review the [Android installation guide](/installation/android) to ensure proper setup
+3. Search [GitHub Issues](https://github.com/kavishdevar/librepods/issues) for similar problems
+4. Create a new issue with:
+   - Android version and device model
+   - Root method and Xposed framework version
+   - LibrePods version
+   - AirPods model
+   - Detailed description and logs

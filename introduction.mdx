@@ -1,0 +1,188 @@
+---
+title: Introduction
+description: Unlock your AirPods' full potential on Android and Linux with LibrePods - access all premium features Apple locked to their ecosystem.
+---
+
+<div style={{background: 'linear-gradient(135deg, #617d89 0%, #849ca4 100%)', padding: '3rem 2rem', borderRadius: '4px', marginBottom: '2rem'}}>
+  <h1 style={{color: '#ffffff', fontSize: '2.5rem', fontWeight: 'bold', marginBottom: '1rem', textAlign: 'center'}}>
+    Welcome to LibrePods
+  </h1>
+  <p style={{color: '#ffffff', fontSize: '1.25rem', textAlign: 'center', marginBottom: '2rem', opacity: 0.95}}>
+    AirPods liberated from Apple's ecosystem
+  </p>
+  <div style={{display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap'}}>
+    <a href="/installation/android" style={{background: '#2563eb', color: '#ffffff', padding: '0.75rem 1.5rem', borderRadius: '4px', textDecoration: 'none', fontWeight: '600', display: 'inline-block'}}>
+      Get Started on Android
+    </a>
+    <a href="/installation/linux" style={{background: 'transparent', color: '#ffffff', padding: '0.75rem 1.5rem', borderRadius: '4px', textDecoration: 'none', fontWeight: '600', display: 'inline-block', border: '2px solid #ffffff'}}>
+      Get Started on Linux
+    </a>
+  </div>
+</div>
+
+## What is LibrePods?
+
+LibrePods unlocks Apple's exclusive AirPods features on non-Apple devices. Get access to noise control modes, adaptive transparency, ear detection, hearing aid, customized transparency mode, battery status, and more - all the premium features you paid for but Apple locked to their ecosystem.
+
+<CardGroup cols={2}>
+  <Card title="Android Support" icon="android" href="/installation/android">
+    Full-featured Android app with root support for all features
+  </Card>
+  <Card title="Linux Support" icon="linux" href="/installation/linux">
+    Native Qt6 desktop application for Linux distributions
+  </Card>
+  <Card title="Protocol Documentation" icon="code" href="/protocol/introduction">
+    Complete AAP protocol reference for developers
+  </Card>
+  <Card title="Contribute" icon="github" href="/development/contributing">
+    Help improve LibrePods - contributions welcome
+  </Card>
+</CardGroup>
+
+## Key Features
+
+<CardGroup cols={3}>
+  <Card title="Noise Control" icon="wave-pulse">
+    Switch between ANC, Transparency, Adaptive, and Off modes
+  </Card>
+  <Card title="Ear Detection" icon="ear-listen">
+    Auto play/pause when you put in or remove your AirPods
+  </Card>
+  <Card title="Battery Monitoring" icon="battery-full">
+    Real-time battery levels for pods and case
+  </Card>
+  <Card title="Conversational Awareness" icon="comments">
+    Volume automatically lowers when you speak
+  </Card>
+  <Card title="Head Gestures" icon="head-side-brain">
+    Answer calls with a nod or shake
+  </Card>
+  <Card title="Hearing Aid" icon="ear">
+    Full hearing aid support with audiogram configuration
+  </Card>
+  <Card title="Transparency Customization" icon="sliders">
+    Adjust amplification, tone, balance, and more
+  </Card>
+  <Card title="Multi-device" icon="wifi">
+    Connect to up to 2 devices simultaneously
+  </Card>
+  <Card title="Accessibility" icon="universal-access">
+    Comprehensive accessibility settings and controls
+  </Card>
+</CardGroup>
+
+## Supported Devices
+
+<Tabs>
+  <Tab title="Fully Supported">
+    | Device | Features |
+    | ------ | -------- |
+    | AirPods Pro (2nd Gen) | All features tested and working |
+    | AirPods Pro (3rd Gen) | All features (except heart rate monitoring) |
+    | AirPods Max | All features (some shown as unsupported in UI) |
+  </Tab>
+  <Tab title="Basic Support">
+    | Device | Features |
+    | ------ | -------- |
+    | Other AirPods models | Basic features (battery, ear detection) should work |
+    
+    <Note>
+      Most features should work with any AirPods. The protocol remains consistent across models based on analysis of the macOS Bluetooth stack.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Platform Requirements
+
+<AccordionGroup>
+  <Accordion title="Android Requirements">
+    - Android 13+ (Android 14+ recommended)
+    - Rooted device with Xposed (except ColorOS/OxygenOS 16 users)
+    - Bluetooth support
+    - Installation via APK or Magisk module
+    
+    <Warning>
+      Root access is required due to an [Android Bluetooth stack bug](https://issuetracker.google.com/issues/371713238). ColorOS/OxygenOS 16 users have limited functionality without root.
+    </Warning>
+  </Accordion>
+  
+  <Accordion title="Linux Requirements">
+    - Qt6 (base, connectivity, multimedia, declarative)
+    - OpenSSL development headers
+    - Libpulse development headers
+    - CMake build system
+    - BlueZ for Bluetooth support
+    
+    Supported distributions: Arch Linux, Debian, Ubuntu, Fedora, and others.
+  </Accordion>
+</AccordionGroup>
+
+## Quick Start
+
+<Steps>
+  <Step title="Choose Your Platform">
+    Select Android or Linux based on your device.
+  </Step>
+  
+  <Step title="Install LibrePods">
+    Follow the platform-specific installation guide:
+    - [Android Installation](/installation/android)
+    - [Linux Installation](/installation/linux)
+  </Step>
+  
+  <Step title="Configure Your AirPods">
+    Pair your AirPods and configure features like noise control, ear detection, and more.
+  </Step>
+  
+  <Step title="Enjoy Full Functionality">
+    Access all premium AirPods features on your non-Apple device!
+  </Step>
+</Steps>
+
+## Special Features
+
+### VendorID Spoofing
+
+By changing your device's VendorID to Apple's (0x004C), you can unlock additional features:
+
+- **Multi-device Connectivity**: Connect to 2 devices simultaneously with seamless switching
+- **Hearing Aid**: Full audiogram configuration and customization
+- **Accessibility Settings**: Enhanced transparency mode, loud sound reduction, and more
+
+<Tip>
+  On Linux, edit `/etc/bluetooth/main.conf` and add `DeviceID = bluetooth:004C:0000:0000`. On Android, enable "Act as Apple device" in settings.
+</Tip>
+
+## Community & Support
+
+LibrePods is an open-source project maintained by contributors worldwide. We welcome bug reports, feature requests, and code contributions.
+
+<CardGroup cols={2}>
+  <Card title="GitHub Repository" icon="github" href="https://github.com/kavishdevar/librepods">
+    View source code and report issues
+  </Card>
+  <Card title="Contributing Guide" icon="code-pull-request" href="/development/contributing">
+    Learn how to contribute to LibrePods
+  </Card>
+</CardGroup>
+
+## License
+
+LibrePods is free software licensed under GPL-3.0. You can redistribute and modify it under the terms of the GNU General Public License.
+
+<Note>
+  All trademarks, logos, and brand names are property of their respective owners. AirPods is a trademark of Apple Inc.
+</Note>
+
+## Next Steps
+
+Ready to get started? Choose your platform and follow the installation guide:
+
+<CardGroup cols={2}>
+  <Card title="Android Setup" icon="android" href="/installation/android">
+    Install LibrePods on your Android device
+  </Card>
+  <Card title="Linux Setup" icon="linux" href="/installation/linux">
+    Build and run LibrePods on Linux
+  </Card>
+</CardGroup>

@@ -1,0 +1,396 @@
+---
+title: "Home Screen Widgets"
+description: "Add LibrePods widgets to your Android home screen for quick access"
+---
+
+LibrePods provides home screen widgets for quick access to noise control modes and battery status without opening the app.
+
+## Available Widgets
+
+<CardGroup cols={2}>
+  <Card title="Noise Control Widget" icon="sliders">
+    Switch between noise control modes with a single tap
+  </Card>
+  
+  <Card title="Battery Widget" icon="battery-half">
+    View battery levels for left AirPod, right AirPod, and case
+  </Card>
+</CardGroup>
+
+## Adding Widgets to Home Screen
+
+<Steps>
+  <Step title="Long-press on Home Screen">
+    Long-press on an empty area of your home screen until the customization menu appears.
+    
+    <Note>
+      The exact method varies by launcher:
+      - **Stock Android**: Long-press → Widgets
+      - **Samsung One UI**: Long-press → Widgets
+      - **MIUI**: Long-press → Widgets
+      - **Nova Launcher**: Long-press → Widgets
+    </Note>
+  </Step>
+
+  <Step title="Find LibrePods Widgets">
+    Scroll through the widget list to find **LibrePods** or **AirPods**.
+    
+    You should see two widget options:
+    - Noise Control Widget
+    - Battery Widget
+  </Step>
+
+  <Step title="Drag to Home Screen">
+    Long-press on the widget you want and drag it to your desired location on the home screen.
+    
+    Position and resize as needed (if your launcher supports widget resizing).
+  </Step>
+
+  <Step title="Connect AirPods">
+    Once added, connect your AirPods for the widget to display current status.
+  </Step>
+</Steps>
+
+## Noise Control Widget
+
+The noise control widget provides four buttons for instant mode switching:
+
+<Frame>
+  
+</Frame>
+
+### Buttons
+
+<CardGroup cols={2}>
+  <Card title="Off" icon="circle-xmark">
+    Disables all noise control features
+  </Card>
+  
+  <Card title="Transparency" icon="ear">
+    Lets outside sound in naturally
+  </Card>
+  
+  <Card title="Adaptive" icon="waveform">
+    Automatically adjusts to your environment
+  </Card>
+  
+  <Card title="Noise Cancellation" icon="volume-xmark">
+    Blocks out external noise
+  </Card>
+</CardGroup>
+
+### Usage
+
+Simply tap any button to switch to that noise control mode. The widget updates automatically when:
+
+- You change modes from the app
+- You change modes from the Quick Settings tile
+- You manually switch modes on the AirPods
+- AirPods connect or disconnect
+
+### Implementation
+
+The widget sends control commands directly to the AirPods service:
+
+```kotlin
+class NoiseControlWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "ACTION_SET_ANC_MODE") {
+            val mode = intent.getIntExtra("ANC_MODE", 1)
+            ServiceManager.getService()!!
+                .aacpManager
+                .sendControlCommand(
+                    ControlCommandIdentifiers.LISTENING_MODE.value,
+                    mode.toByte()
+                )
+        }
+    }
+}
+```
+
+### Widget Layout
+
+Location: `res/layout/noise_control_widget.xml`
+
+```xml
+<LinearLayout>
+    <Button android:id="@+id/widget_off_button" />
+    <Button android:id="@+id/widget_transparency_button" />
+    <Button android:id="@+id/widget_adaptive_button" />
+    <Button android:id="@+id/widget_anc_button" />
+</LinearLayout>
+```
+
+## Battery Widget
+
+The battery widget displays real-time battery levels for all AirPods components:
+
+<Frame>
+  
+</Frame>
+
+### Displayed Information
+
+<CardGroup cols={3}>
+  <Card title="Left AirPod" icon="battery-three-quarters">
+    Battery percentage for left earbud
+  </Card>
+  
+  <Card title="Right AirPod" icon="battery-three-quarters">
+    Battery percentage for right earbud
+  </Card>
+  
+  <Card title="Charging Case" icon="battery-half">
+    Battery percentage for the case
+  </Card>
+</CardGroup>
+
+### Charging Status
+
+The widget shows charging indicators:
+
+- **Charging Icon**: Displayed when AirPod/case is charging
+- **Full Battery**: Special indicator when at 100%
+- **Low Battery**: Warning color when below 20%
+
+### Auto-Update Behavior
+
+The battery widget updates automatically:
+
+- **Every 15 minutes**: While AirPods are connected
+- **On connection**: When AirPods connect
+- **On battery change**: When battery levels change by 5% or more
+- **Manual refresh**: Tap the widget to force update
+
+## Widget Customization
+
+Depending on your Android launcher, you may be able to customize widget appearance:
+
+### Size
+
+<Tabs>
+  <Tab title="Noise Control Widget">
+    **Recommended size**: 4×1 grid cells
+    
+    - **Minimum**: 3×1 (buttons may be cramped)
+    - **Maximum**: 5×2 (extra space around buttons)
+  </Tab>
+  
+  <Tab title="Battery Widget">
+    **Recommended size**: 3×1 grid cells
+    
+    - **Minimum**: 2×1 (text may truncate)
+    - **Maximum**: 4×2 (larger icons and text)
+  </Tab>
+</Tabs>
+
+### Theme
+
+Widgets automatically adapt to your system theme:
+
+- **Light Mode**: Light background, dark text
+- **Dark Mode**: Dark background, light text
+- **Material You** (Android 12+): Matches your dynamic color scheme
+
+### Transparency
+
+Some launchers allow widget transparency adjustment:
+
+1. Long-press on the widget
+2. Select "Widget settings" or "Customize"
+3. Adjust transparency/opacity slider
+4. Apply changes
+
+## Widget Permissions
+
+Widgets require certain permissions to function:
+
+<AccordionGroup>
+  <Accordion title="Bluetooth Access">
+    Required to read AirPods connection status and battery levels.
+    
+    **Permission**: `android.permission.BLUETOOTH_CONNECT`
+  </Accordion>
+
+  <Accordion title="Foreground Service">
+    Allows the widget to communicate with the background AirPods service.
+    
+    **Permission**: `android.permission.FOREGROUND_SERVICE`
+  </Accordion>
+
+  <Accordion title="Post Notifications">
+    Used to update widget state when modes change.
+    
+    **Permission**: `android.permission.POST_NOTIFICATIONS`
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Widget not updating">
+    **Solutions:**
+    
+    1. **Disable battery optimization**
+       - Settings → Apps → LibrePods → Battery
+       - Select "Unrestricted" or "Don't optimize"
+    
+    2. **Check background restrictions**
+       - Ensure LibrePods can run in background
+       - Check your device's battery saver settings
+    
+    3. **Force refresh**
+       - Remove and re-add the widget
+       - Or tap the widget to trigger manual update
+  </Accordion>
+
+  <Accordion title="Widget shows 'Disconnected' or blank">
+    **Solutions:**
+    
+    1. **AirPods not connected**
+       - Connect your AirPods first
+       - Wait a few seconds for widget to update
+    
+    2. **Service not running**
+       - Open LibrePods app
+       - Check that service is active
+    
+    3. **Widget lost connection to service**
+       - Remove widget from home screen
+       - Re-add widget
+       - Connect AirPods
+  </Accordion>
+
+  <Accordion title="Tapping widget buttons does nothing">
+    **Solutions:**
+    
+    1. **Check AirPods connection**
+       - Widgets only work when AirPods are connected
+       - Verify in the LibrePods app
+    
+    2. **Service Manager issue**
+       - Close and restart LibrePods app
+       - Wait for service to fully initialize
+    
+    3. **Root/Xposed not working**
+       - Verify Magisk module is installed
+       - Check LSPosed shows LibrePods as active
+       - Try sending commands from the app first
+  </Accordion>
+
+  <Accordion title="Battery widget shows incorrect percentages">
+    **Solutions:**
+    
+    1. **Sync with AirPods**
+       - Put both AirPods in the case
+       - Close and open the case
+       - Wait 5-10 seconds for update
+    
+    2. **Widget cache issue**
+       - Remove and re-add the widget
+       - This clears any cached values
+    
+    3. **AirPods firmware issue**
+       - Some firmware versions report incorrect values
+       - Check with iOS device to compare
+  </Accordion>
+
+  <Accordion title="Widget disappeared after reboot">
+    **Solutions:**
+    
+    1. **App installed on SD card**
+       - Widgets don't work from SD card storage
+       - Move LibrePods to internal storage
+       - Settings → Apps → LibrePods → Storage → Change → Internal
+    
+    2. **Launcher cache cleared**
+       - Some launchers lose widgets after updates
+       - Re-add the widget to home screen
+    
+    3. **App permission revoked**
+       - Check that all permissions are still granted
+       - Re-grant any revoked permissions
+  </Accordion>
+</AccordionGroup>
+
+## Advanced: Creating Custom Widgets
+
+Developers can create custom widgets using the LibrePods service:
+
+### Accessing the Service
+
+```kotlin
+import me.kavishdevar.librepods.services.ServiceManager
+
+// Get service instance
+val service = ServiceManager.getService()
+
+// Check connection
+val isConnected = service?.isConnectedLocally ?: false
+
+// Get battery levels
+val leftBattery = service?.batteryLeft
+val rightBattery = service?.batteryRight  
+val caseBattery = service?.batteryCase
+
+// Get current noise control mode
+val currentMode = service?.getANC()
+```
+
+### Sending Control Commands
+
+```kotlin
+import me.kavishdevar.librepods.utils.AACPManager
+import me.kavishdevar.librepods.constants.NoiseControlMode
+
+// Switch to Transparency mode
+service?.aacpManager?.sendControlCommand(
+    AACPManager.ControlCommandIdentifiers.LISTENING_MODE.value,
+    (NoiseControlMode.TRANSPARENCY.ordinal + 1).toByte()
+)
+
+// Enable Conversational Awareness
+service?.aacpManager?.sendControlCommand(
+    AACPManager.ControlCommandIdentifiers.CONVERSATIONAL_AWARENESS.value,
+    0x01.toByte()
+)
+```
+
+### Listening for Updates
+
+```kotlin
+import me.kavishdevar.librepods.constants.AirPodsNotifications
+
+val receiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            AirPodsNotifications.BATTERY_DATA -> {
+                // Battery levels updated
+                updateBatteryWidget()
+            }
+            AirPodsNotifications.ANC_DATA -> {
+                val mode = intent.getIntExtra("data", 0)
+                // Noise control mode changed
+                updateNoiseControlWidget(mode)
+            }
+        }
+    }
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quick Settings Tile" icon="grid-2" href="/platforms/android/quick-settings">
+    Configure the Quick Settings tile
+  </Card>
+  <Card title="Features Overview" icon="star" href="/introduction">
+    Explore all LibrePods features
+  </Card>
+  <Card title="Battery Monitoring" icon="battery-half" href="/features/battery-monitoring">
+    Learn about battery monitoring
+  </Card>
+  <Card title="Noise Control" icon="volume" href="/features/noise-control">
+    Deep dive into noise control modes
+  </Card>
+</CardGroup>

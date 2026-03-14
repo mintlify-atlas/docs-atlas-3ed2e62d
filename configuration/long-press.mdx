@@ -1,0 +1,387 @@
+---
+title: Long-Press Configuration
+description: Configure the stem long-press behavior on AirPods
+---
+
+## Overview
+
+AirPods support customizable stem long-press actions. You can configure each earbud independently to either cycle through noise control modes or activate Siri. Unlike other settings, long-press configuration requires **state-based packets** - the command you send depends on which modes are currently enabled.
+
+## Available Actions
+
+<ParamField path="Noise Control" type="0x01">
+  Long-press cycles through enabled noise control modes (default)
+</ParamField>
+
+<ParamField path="Siri" type="0x05">
+  Long-press activates Siri voice assistant
+</ParamField>
+
+## Packet Structure
+
+The ClickHoldMode command (identifier `0x16`) configures both earbuds:
+
+```plaintext
+04 00 04 00 09 00 16 [right_action] [left_action] 00 00
+```
+
+<ParamField path="right_action" type="byte">
+  Action for the right earbud (0x01 or 0x05)
+</ParamField>
+
+<ParamField path="left_action" type="byte">
+  Action for the left earbud (0x01 or 0x05)
+</ParamField>
+
+### Basic Examples
+
+<CodeGroup>
+```plaintext Both: Noise Control
+04 00 04 00 09 00 16 01 01 00 00
+```
+
+```plaintext Both: Siri
+04 00 04 00 09 00 16 05 05 00 00
+```
+
+```plaintext Right: Noise Control, Left: Siri
+04 00 04 00 09 00 16 01 05 00 00
+```
+
+```plaintext Right: Siri, Left: Noise Control
+04 00 04 00 09 00 16 05 01 00 00
+```
+</CodeGroup>
+
+## State-Based Configuration
+
+<Warning>
+  **Critical**: When configuring which noise modes are available for cycling (via the ListeningModeConfigs command `0x1A`), you **must** send the correct state-based packet. The packet depends on the **current** enabled modes and which modes you're adding or removing.
+</Warning>
+
+### The State-Based System
+
+When toggling which noise modes appear in the long-press cycle, Apple's protocol requires knowing the previous state. The `data1` byte in the `0x1A` command varies based on:
+
+- Which modes are **currently** enabled
+- Which mode you're **adding** or **removing**
+
+This is different from most other commands which use simple bitmasks.
+
+## Toggling Individual Modes
+
+### Adaptive Transparency
+
+<Tabs>
+  <Tab title="Enable Adaptive">
+    <CodeGroup>
+    ```plaintext From: Off + ANC
+    04 00 04 00 09 00 1A 0B 00 00 00
+    ```
+    
+    ```plaintext From: Off + Transparency
+    04 00 04 00 09 00 1A 0D 00 00 00
+    ```
+    
+    ```plaintext From: Transparency + ANC
+    04 00 04 00 09 00 1A 0E 00 00 00
+    ```
+    
+    ```plaintext From: Off + Transparency + ANC
+    04 00 04 00 09 00 1A 0F 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+  
+  <Tab title="Disable Adaptive">
+    <CodeGroup>
+    ```plaintext To: Off + ANC (was: Off + ANC + Adaptive)
+    04 00 04 00 09 00 1A 03 00 00 00
+    ```
+    
+    ```plaintext To: Off + Transparency (was: Off + Transparency + Adaptive)
+    04 00 04 00 09 00 1A 05 00 00 00
+    ```
+    
+    ```plaintext To: Transparency + ANC (was: Transparency + ANC + Adaptive)
+    04 00 04 00 09 00 1A 06 00 00 00
+    ```
+    
+    ```plaintext To: Off + Transparency + ANC (was: All modes)
+    04 00 04 00 09 00 1A 07 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+### Transparency Mode
+
+<Tabs>
+  <Tab title="Enable Transparency">
+    <CodeGroup>
+    ```plaintext From: Off + ANC
+    04 00 04 00 09 00 1A 07 00 00 00
+    ```
+    
+    ```plaintext From: Off + Adaptive
+    04 00 04 00 09 00 1A 0D 00 00 00
+    ```
+    
+    ```plaintext From: Adaptive + ANC
+    04 00 04 00 09 00 1A 0E 00 00 00
+    ```
+    
+    ```plaintext From: Off + Adaptive + ANC
+    04 00 04 00 09 00 1A 0F 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+  
+  <Tab title="Disable Transparency">
+    <CodeGroup>
+    ```plaintext To: Off + ANC (was: Off + ANC + Transparency)
+    04 00 04 00 09 00 1A 03 00 00 00
+    ```
+    
+    ```plaintext To: Off + Adaptive (was: Off + Adaptive + Transparency)
+    04 00 04 00 09 00 1A 09 00 00 00
+    ```
+    
+    ```plaintext To: Adaptive + ANC (was: Adaptive + ANC + Transparency)
+    04 00 04 00 09 00 1A 0A 00 00 00
+    ```
+    
+    ```plaintext To: Off + Adaptive + ANC (was: All modes)
+    04 00 04 00 09 00 1A 0B 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+### Active Noise Cancellation
+
+<Tabs>
+  <Tab title="Enable ANC">
+    <CodeGroup>
+    ```plaintext From: Off + Transparency
+    04 00 04 00 09 00 1A 07 00 00 00
+    ```
+    
+    ```plaintext From: Off + Adaptive
+    04 00 04 00 09 00 1A 0B 00 00 00
+    ```
+    
+    ```plaintext From: Adaptive + Transparency
+    04 00 04 00 09 00 1A 0E 00 00 00
+    ```
+    
+    ```plaintext From: Off + Adaptive + Transparency
+    04 00 04 00 09 00 1A 0F 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+  
+  <Tab title="Disable ANC">
+    <CodeGroup>
+    ```plaintext To: Off + Transparency (was: Off + Transparency + ANC)
+    04 00 04 00 09 00 1A 05 00 00 00
+    ```
+    
+    ```plaintext To: Off + Adaptive (was: Off + Adaptive + ANC)
+    04 00 04 00 09 00 1A 09 00 00 00
+    ```
+    
+    ```plaintext To: Adaptive + Transparency (was: Adaptive + Transparency + ANC)
+    04 00 04 00 09 00 1A 0C 00 00 00
+    ```
+    
+    ```plaintext To: Off + Adaptive + Transparency (was: All modes)
+    04 00 04 00 09 00 1A 0D 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+### Off Mode
+
+<Tabs>
+  <Tab title="Enable Off">
+    <CodeGroup>
+    ```plaintext From: Transparency + ANC
+    04 00 04 00 09 00 1A 07 00 00 00
+    ```
+    
+    ```plaintext From: Adaptive + ANC
+    04 00 04 00 09 00 1A 0B 00 00 00
+    ```
+    
+    ```plaintext From: Transparency + Adaptive
+    04 00 04 00 09 00 1A 0D 00 00 00
+    ```
+    
+    ```plaintext From: Transparency + Adaptive + ANC
+    04 00 04 00 09 00 1A 0F 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+  
+  <Tab title="Disable Off">
+    <CodeGroup>
+    ```plaintext To: Transparency + ANC (was: Off + Transparency + ANC)
+    04 00 04 00 09 00 1A 06 00 00 00
+    ```
+    
+    ```plaintext To: Adaptive + ANC (was: Off + Adaptive + ANC)
+    04 00 04 00 09 00 1A 0A 00 00 00
+    ```
+    
+    ```plaintext To: Transparency + Adaptive (was: Off + Transparency + Adaptive)
+    04 00 04 00 09 00 1A 0C 00 00 00
+    ```
+    
+    ```plaintext To: Transparency + Adaptive + ANC (was: All modes)
+    04 00 04 00 09 00 1A 0E 00 00 00
+    ```
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+## Implementation Guide
+
+### Tracking State
+
+To implement long-press configuration properly, your application must:
+
+1. **Store the current state** of enabled modes
+2. **Determine which mode** the user is toggling
+3. **Calculate the correct packet** based on current state and desired action
+4. **Update stored state** after successful command
+
+<CodeGroup>
+```python Python Example
+class NoiseControlState:
+    def __init__(self):
+        self.modes = {"off": False, "anc": True, "transparency": True, "adaptive": False}
+    
+    def get_toggle_packet(self, mode: str, enable: bool) -> bytes:
+        """Generate the correct state-based packet"""
+        # Map of (current_modes, toggling_mode, enable) -> packet_value
+        state_map = {
+            # Enabling Adaptive from different states
+            (("off", "anc"), "adaptive", True): 0x0B,
+            (("off", "transparency"), "adaptive", True): 0x0D,
+            (("transparency", "anc"), "adaptive", True): 0x0E,
+            (("off", "transparency", "anc"), "adaptive", True): 0x0F,
+            # ... (complete mapping needed)
+        }
+        
+        current = tuple(sorted([k for k, v in self.modes.items() if v]))
+        packet_value = state_map.get((current, mode, enable))
+        
+        if packet_value is None:
+            raise ValueError(f"Invalid state transition")
+        
+        return bytes([0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, packet_value, 0x00, 0x00, 0x00])
+```
+
+```kotlin Kotlin Example
+class NoiseControlConfiguration {
+    private val enabledModes = mutableSetOf("anc", "transparency")
+    
+    fun toggleMode(mode: String, enable: Boolean): ByteArray {
+        val currentState = enabledModes.sorted().joinToString("+")
+        val packetValue = when {
+            mode == "adaptive" && enable -> when (currentState) {
+                "anc+off" -> 0x0B
+                "off+transparency" -> 0x0D
+                "anc+transparency" -> 0x0E
+                "anc+off+transparency" -> 0x0F
+                else -> throw IllegalStateException()
+            }
+            // ... (handle other cases)
+            else -> throw IllegalArgumentException()
+        }
+        
+        return byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, packetValue.toByte(), 0x00, 0x00, 0x00)
+    }
+}
+```
+</CodeGroup>
+
+### Recommended Approach
+
+Instead of implementing the complex state machine yourself, consider:
+
+1. **Store current mode bitmask** (see [Noise Modes](/configuration/noise-modes))
+2. **On connection**, query current state from AirPods
+3. **Use lookup table** to map (current_state, toggle_action) → packet
+4. **Persist configuration** to reapply on reconnection
+
+<Note>
+  The LibrePods Android app handles all state tracking automatically. Check the source code for a complete implementation reference.
+</Note>
+
+## Related Settings
+
+### Hold Interval
+
+Configure how long the stem must be pressed (command `0x18`):
+
+```plaintext
+04 00 04 00 09 00 18 [interval] 00 00 00
+```
+
+<ParamField path="0x00" type="Default">
+  Standard hold duration (~1 second)
+</ParamField>
+
+<ParamField path="0x01" type="Slower">
+  Longer hold required (~1.5 seconds)
+</ParamField>
+
+<ParamField path="0x02" type="Slowest">
+  Longest hold required (~2 seconds)
+</ParamField>
+
+### Double-Click Configuration
+
+Some AirPods models support double-click actions (commands `0x15` and `0x17`).
+
+## Why State-Based Packets?
+
+<Note>
+  **Design Criticism**: As noted in the source documentation, this state-based system is unnecessarily complex. There are only 11 possible states (4 choose 2 through 4), which could easily be represented with simple bitmasks. The state-based approach requires maintaining state across connections and makes implementation more error-prone.
+  
+  Quote from protocol documentation: *"i do hate apple for not hardcoding these"*
+</Note>
+
+Despite the complexity, this is how Apple implemented the protocol. Your application must track state to configure long-press behavior correctly.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Long-press doesn't cycle through all modes">
+    Ensure you've sent the correct ListeningModeConfigs packet for your desired combination. Verify that all intended modes are enabled in your bitmask.
+  </Accordion>
+  
+  <Accordion title="Configuration resets after reconnecting">
+    AirPods don't persist these settings. Your application must resend the configuration packet every time the AirPods connect.
+  </Accordion>
+  
+  <Accordion title="Can't enable Off mode">
+    Recent firmware requires enabling the "Allow Off Option" setting first:
+    ```plaintext
+    04 00 04 00 09 00 34 01 00 00 00
+    ```
+  </Accordion>
+  
+  <Accordion title="Wrong modes appear when cycling">
+    You likely sent the wrong state-based packet. Track your current state carefully and use the correct packet from the tables above.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Noise Mode Configuration](/configuration/noise-modes) - Configure which modes are available
+- [Control Commands Reference](/protocol/control-commands) - Complete command listing
+- [AAP Protocol](/protocol/introduction) - Low-level protocol details

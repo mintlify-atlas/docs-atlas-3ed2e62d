@@ -1,0 +1,239 @@
+---
+title: "Root Requirements"
+description: "Understanding why LibrePods requires root access on Android"
+---
+
+LibrePods requires root access with Xposed Framework on most Android devices due to a critical limitation in the Android Bluetooth stack.
+
+## The Bluetooth L2CAP Bug
+
+<Warning>
+  LibrePods **must have root access with Xposed** to function on Android (except ColorOS/OxygenOS 16). This is due to a [bug in the Android Bluetooth stack](https://issuetracker.google.com/issues/371713238) that prevents proper L2CAP connections.
+  
+  **There are no exceptions** to this requirement until Google or your device manufacturer fixes the issue.
+</Warning>
+
+### What's the Issue?
+
+AirPods use a proprietary protocol called AAP (Apple Accessory Protocol) that communicates over Bluetooth L2CAP (Logical Link Control and Adaptation Protocol) channels. The Android Bluetooth stack has a bug that prevents applications from establishing these connections correctly.
+
+Specifically, the issue involves:
+
+- **L2CAP Flow Control Mode**: AirPods require Enhanced Retransmission Mode
+- **Peer Information Requests**: Incorrect handling of L2CAP configuration
+- **Connection Parameters**: Android enforces incompatible channel modes
+
+### Technical Details
+
+The LibrePods root module patches two critical functions in the Bluetooth library:
+
+<CodeGroup>
+```c Function: l2c_fcr_chk_chan_modes
+// Patched to return success (0x20008052 = mov w0, #1; ret)
+// Original function rejects the channel mode configuration
+```
+
+```c Function: l2cu_send_peer_info_req  
+// Patched to no-op (0xc0035fd6 = ret)
+// Prevents sending incompatible peer info requests
+```
+</CodeGroup>
+
+These patches are applied at runtime to `/system/lib64/libbluetooth_jni.so` or `/apex/com.android.btservices/lib64/libbluetooth_jni.so` depending on your device.
+
+## How the Root Module Works
+
+The LibrePods Magisk/KernelSU module automatically patches your device's Bluetooth library during installation.
+
+<Steps>
+  <Step title="Detect Bluetooth Library">
+    The module scans for the Bluetooth JNI library in multiple locations:
+    
+    - `/apex/com.android.btservices/lib64/libbluetooth_jni.so`
+    - `/system/lib64/libbluetooth_jni.so`
+    - `/system/lib64/libbluetooth_qti.so` (not supported)
+    - `/system_ext/lib64/libbluetooth_qti.so` (not supported)
+    
+    <Note>
+      Qualcomm-specific Bluetooth libraries (`libbluetooth_qti.so`) are **not supported** by the patcher.
+    </Note>
+  </Step>
+
+  <Step title="Extract Symbols">
+    Uses radare2 to extract function symbols and calculate patch addresses:
+    
+    ```bash
+    rabin2 -q -E /path/to/libbluetooth_jni.so
+    ```
+  </Step>
+
+  <Step title="Apply Patches">
+    Applies binary patches to the two critical functions:
+    
+    ```bash
+    radare2 -w -c "s <address>; wx <patch>" libbluetooth_jni.so
+    ```
+    
+    - `l2c_fcr_chk_chan_modes`: Patched to `20008052c0035fd6`
+    - `l2cu_send_peer_info_req`: Patched to `c0035fd6`
+  </Step>
+
+  <Step title="Install Patched Library">
+    The patched library is installed to:
+    
+    - `/data/adb/modules/btl2capfix/system/lib64/libbluetooth_jni.so`
+    
+    For APEX-based Bluetooth:
+    - Overlay mount is created at `/apex/com.android.btservices/lib64/`
+  </Step>
+</Steps>
+
+## Why Xposed is Also Required
+
+While the root module fixes the Bluetooth stack, Xposed Framework is required for additional functionality:
+
+### Device ID Spoofing
+
+To unlock advanced features, LibrePods needs to report the Device ID (DID) as an Apple device:
+
+- **VendorID**: `004C` (Apple Inc.)
+- **ProductID**: `0000`
+- **Version**: `0000`
+
+This enables:
+
+- **Hearing Aid Features**: AirPods check DID before allowing hearing aid mode
+- **Customized Transparency Mode**: Advanced transparency settings require Apple DID
+- **Multi-device Connectivity**: Seamless handoff between devices
+- **Proper Feature Detection**: Some features are gated by DID verification
+
+### Runtime Hooks
+
+The Xposed module hooks into Android's Bluetooth subsystem to:
+
+- Modify the Device ID (DID) profile at runtime
+- Intercept and modify Bluetooth SDP (Service Discovery Protocol) responses
+- Enable features that would otherwise be blocked
+
+## ColorOS/OxygenOS 16 Exception
+
+<Note>
+  **Good news for ColorOS/OxygenOS 16 users!** These ROMs have partial fixes for the Bluetooth bug.
+</Note>
+
+### What Works Without Root
+
+On ColorOS/OxygenOS 16, the following features work **without root**:
+
+- Noise control mode switching (ANC, Transparency, Adaptive, Off)
+- Conversational awareness
+- Ear detection and auto play/pause
+- Battery status monitoring
+- Head gestures
+- Long-press action customization
+- Most accessibility settings
+
+### What Still Requires Root
+
+Even on ColorOS/OxygenOS 16, you'll need root for:
+
+- **Customizing Transparency Mode**: Amplification, balance, tone, etc.
+- **Hearing Aid Features**: Setting audiogram and hearing aid mode
+- **Bluetooth Multipoint**: Connecting to multiple devices simultaneously
+
+## Alternative Solutions Considered
+
+### Why Not OverlayFS?
+
+Earlier versions of LibrePods used OverlayFS to replace the Bluetooth library:
+
+```bash
+mount -t overlay overlay -o lowerdir=/system/lib64,upperdir=/patched workdir=/work /system/lib64
+```
+
+**Why it was abandoned:**
+
+- Different devices handle OverlayFS inconsistently
+- SELinux policies often block OverlayFS mounts
+- Some devices use non-standard library locations
+- Difficult to maintain across Android versions
+
+### Why Not BLE Only?
+
+Bluetooth Low Energy (BLE) can't provide the features LibrePods offers:
+
+- BLE has insufficient bandwidth for real-time control
+- AirPods use L2CAP for the AAP protocol, not BLE GATT
+- Battery status and feature control require L2CAP communication
+
+## Upvoting the Issue
+
+<Warning>
+  **Help fix this for everyone!** Please upvote the [Android Issue Tracker bug](https://issuetracker.google.com/issues/371713238).
+  
+  **Important:**
+  - Click the **+1 icon** in the top right (next to "Hotlists")
+  - **DO NOT** leave "+1" comments
+  - Comment spam prevents developers from engaging in technical discussion
+  - This disincentivizes Google developers from working on the fix
+</Warning>
+
+## Frequently Asked Questions
+
+<AccordionGroup>
+  <Accordion title="Can I use LibrePods without root?">
+    **Short answer:** Only on ColorOS/OxygenOS 16, and only with limited features.
+    
+    **Long answer:** The Android Bluetooth stack bug makes it impossible to communicate with AirPods without patching system libraries, which requires root access. Google needs to fix the bug in AOSP for root-free operation.
+  </Accordion>
+
+  <Accordion title="What about Android versions below 13?">
+    Android 12 and below are **not supported**. The Bluetooth stack in these versions has additional limitations that make the workaround more complex. LibrePods requires Android 13 (API 33) or higher.
+  </Accordion>
+
+  <Accordion title="Will this void my warranty?">
+    Unlocking the bootloader and rooting your device typically voids the manufacturer's warranty. However, warranty policies vary by region and manufacturer. Check your device's warranty terms before proceeding.
+  </Accordion>
+
+  <Accordion title="Is it safe to patch system libraries?">
+    The LibrePods module only modifies the Bluetooth library with minimal, targeted patches. The changes are:
+    
+    - Thoroughly tested across multiple devices and Android versions
+    - Reversible (uninstall the module to restore original library)
+    - Limited in scope (only two function patches)
+    - Open source (you can review the code)
+    
+    However, as with any system modification, there's inherent risk. Make sure you have a backup and understand how to use your device's recovery mode.
+  </Accordion>
+
+  <Accordion title="My device uses libbluetooth_qti.so - what now?">
+    Qualcomm-specific Bluetooth libraries are **not supported** by the current patcher. These libraries have a different structure and would require separate patch development.
+    
+    You can check the [GitHub issues](https://github.com/kavishdevar/librepods/issues) to see if support is being developed, or consider contributing patches for QTI libraries if you have reverse engineering experience.
+  </Accordion>
+
+  <Accordion title="When will Google fix this bug?">
+    The issue is tracked at [issuetracker.google.com/issues/371713238](https://issuetracker.google.com/issues/371713238). There's no official timeline for a fix.
+    
+    The bug has been present since at least Android 13, and Google hasn't prioritized it since it primarily affects non-Android accessories like AirPods.
+    
+    **Upvote the issue** to help raise its priority!
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Installation Guide" icon="download" href="/platforms/android/setup">
+    Complete setup instructions for Android
+  </Card>
+  <Card title="Quick Settings" icon="grid-2" href="/platforms/android/quick-settings">
+    Configure the Quick Settings tile
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/troubleshooting/android">
+    Common issues and solutions
+  </Card>
+  <Card title="GitHub Issue" icon="bug" href="https://issuetracker.google.com/issues/371713238">
+    Upvote the Android bug report
+  </Card>
+</CardGroup>

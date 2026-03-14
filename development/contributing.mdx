@@ -1,0 +1,429 @@
+---
+title: Contributing
+description: Guidelines for contributing to LibrePods development
+---
+
+## Welcome Contributors!
+
+LibrePods is an open-source project that liberates AirPods features from Apple's ecosystem. We welcome contributions from developers of all skill levels.
+
+<Note>
+Development is currently paused until May 17, 2026 (JEE Advanced). PRs and issues might not be responded to until then, but you're still welcome to contribute!
+</Note>
+
+## How to Contribute
+
+There are many ways to contribute to LibrePods:
+
+<CardGroup cols={2}>
+  <Card title="Bug Reports" icon="bug">
+    Report issues you encounter while using LibrePods
+  </Card>
+  <Card title="Feature Requests" icon="lightbulb">
+    Suggest new features or improvements
+  </Card>
+  <Card title="Code Contributions" icon="code">
+    Fix bugs, implement features, or improve performance
+  </Card>
+  <Card title="Documentation" icon="book">
+    Improve guides, add examples, or fix typos
+  </Card>
+  <Card title="Testing" icon="vial">
+    Test on different devices and report compatibility
+  </Card>
+  <Card title="Translations" icon="language">
+    Help translate the app to other languages
+  </Card>
+</CardGroup>
+
+## Getting Started
+
+<Steps>
+  <Step title="Fork the Repository">
+    Fork [kavishdevar/librepods](https://github.com/kavishdevar/librepods) to your GitHub account.
+  </Step>
+
+  <Step title="Clone Your Fork">
+    ```bash
+    git clone https://github.com/YOUR_USERNAME/librepods.git
+    cd librepods
+    ```
+  </Step>
+
+  <Step title="Set Up Development Environment">
+    Follow the build guides for your platform:
+    - [Android Build Guide](/development/building-android)
+    - [Linux Build Guide](/development/building-linux)
+  </Step>
+
+  <Step title="Create a Feature Branch">
+    ```bash
+    git checkout -b feature/your-feature-name
+    ```
+    
+    Use descriptive branch names:
+    - `feature/add-noise-control`
+    - `fix/battery-notification-crash`
+    - `docs/improve-build-guide`
+  </Step>
+
+  <Step title="Make Your Changes">
+    Write clean, well-documented code following the project's conventions.
+  </Step>
+
+  <Step title="Test Your Changes">
+    - Test on actual AirPods hardware if possible
+    - Verify debug builds work correctly
+    - Check for crashes or memory leaks
+  </Step>
+
+  <Step title="Commit Your Changes">
+    ```bash
+    git add .
+    git commit -m "feat: add noise control toggle widget"
+    ```
+    
+    See [Commit Message Guidelines](#commit-message-guidelines) below.
+  </Step>
+
+  <Step title="Push to Your Fork">
+    ```bash
+    git push origin feature/your-feature-name
+    ```
+  </Step>
+
+  <Step title="Create a Pull Request">
+    Open a PR from your fork to the main repository's `main` branch.
+  </Step>
+</Steps>
+
+## Code Style Guidelines
+
+### Android (Kotlin)
+
+Follow standard Kotlin conventions:
+
+```kotlin
+// Use camelCase for functions and variables
+fun parseProximityMessage(data: ByteArray): DeviceInfo {
+    val prefix = data[0]
+    val length = data[1]
+    // ...
+}
+
+// Use PascalCase for classes
+class AirPodsService : Service() {
+    // ...
+}
+
+// Meaningful variable names
+val leftBatteryLevel = (podsBatteryByte shr 4) and 0x0F
+val rightBatteryLevel = podsBatteryByte and 0x0F
+
+// Comments for complex logic
+// XOR logic for ear detection based on primary pod
+val xorFactor = areValuesFlipped xor isThisPodInTheCase
+```
+
+**Key Points:**
+- Use explicit types when not obvious
+- Prefer `val` over `var` when possible
+- Use named parameters for clarity
+- Add KDoc comments for public APIs
+
+### Linux (C++/Qt)
+
+Follow Qt coding conventions:
+
+```cpp
+// Use camelCase for functions
+void BleManager::parseProximityMessage(const QByteArray &data) {
+    quint8 prefix = data[0];
+    quint8 length = data[1];
+    // ...
+}
+
+// Use PascalCase for classes
+class BleManager : public QObject {
+    Q_OBJECT
+public:
+    explicit BleManager(QObject *parent = nullptr);
+    // ...
+}
+
+// Use m_ prefix for member variables
+class AirPodsTrayApp : public QObject {
+private:
+    QSettings *m_settings;
+    BleManager *m_bleManager;
+    DeviceInfo *m_deviceInfo;
+};
+
+// Use LOG_* macros for logging
+LOG_INFO("Initializing LibrePods");
+LOG_DEBUG("Battery: L=" << leftBattery << " R=" << rightBattery);
+```
+
+**Key Points:**
+- Use Qt naming conventions
+- Prefer Qt containers (QList, QHash) over STL
+- Use signals/slots for communication
+- Memory management: use parent-child relationships
+
+### QML
+
+Follow QML best practices:
+
+```qml
+Rectangle {
+    id: batteryIndicator
+    width: 100
+    height: 50
+    
+    property int batteryLevel: 0
+    property bool isCharging: false
+    
+    color: batteryLevel < 20 ? "red" : "green"
+    
+    Text {
+        anchors.centerIn: parent
+        text: batteryLevel + "%"
+    }
+}
+```
+
+## Commit Message Guidelines
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) format:
+
+```
+<type>(<scope>): <description>
+
+[optional body]
+
+[optional footer]
+```
+
+### Types
+
+- `feat`: New feature
+- `fix`: Bug fix
+- `docs`: Documentation changes
+- `style`: Code style changes (formatting, missing semicolons, etc.)
+- `refactor`: Code refactoring
+- `perf`: Performance improvements
+- `test`: Adding or updating tests
+- `chore`: Build process or auxiliary tool changes
+
+### Examples
+
+```bash
+feat(android): add battery notification
+
+fix(linux): resolve BLE scanning crash on startup
+
+docs(protocol): document proximity pairing message structure
+
+refactor(android): simplify AACP command processing
+
+perf(linux): optimize battery status updates
+```
+
+## Pull Request Guidelines
+
+### Before Submitting
+
+<Steps>
+  <Step title="Ensure Code Quality">
+    - Code compiles without warnings
+    - No obvious bugs or crashes
+    - Memory leaks checked (especially for Linux/C++)
+  </Step>
+
+  <Step title="Test Thoroughly">
+    - Test on real AirPods if possible
+    - Verify existing features still work
+    - Test edge cases
+  </Step>
+
+  <Step title="Update Documentation">
+    - Add/update code comments
+    - Update README if needed
+    - Add usage examples for new features
+  </Step>
+
+  <Step title="Keep Changes Focused">
+    - One feature/fix per PR
+    - Avoid unrelated changes
+    - Keep PRs reasonably sized
+  </Step>
+</Steps>
+
+### PR Description Template
+
+```markdown
+## Description
+Brief description of what this PR does.
+
+## Changes
+- Added noise control widget
+- Fixed battery notification crash
+- Updated build documentation
+
+## Testing
+- [ ] Tested on AirPods Pro 2nd Gen
+- [ ] Tested on Android 14
+- [ ] Tested debug and release builds
+
+## Screenshots (if applicable)
+[Add screenshots showing the changes]
+
+## Related Issues
+Closes #123
+Related to #456
+```
+
+## Testing Requirements
+
+### Android Testing
+
+```bash
+# Build and install debug APK
+cd android
+./gradlew installDebug
+
+# Check for crashes
+adb logcat | grep LibrePods
+
+# Test battery notifications
+# Test ear detection
+# Test noise control switching
+```
+
+### Linux Testing
+
+```bash
+# Build with debug symbols
+mkdir build
+cd build
+cmake -DCMAKE_BUILD_TYPE=Debug ..
+make -j $(nproc)
+
+# Run with debug logging
+QT_LOGGING_RULES="librepods.debug=true" ./librepods
+
+# Test system tray functionality
+# Test BLE scanning
+# Test media controls
+```
+
+## Device Compatibility Testing
+
+If you have access to different AirPods models, please test and report:
+
+| Device | Status | Features to Test |
+|--------|--------|------------------|
+| AirPods Pro 2 | ✅ Fully supported | All features |
+| AirPods Pro 3 | ✅ Supported | All except heart rate |
+| AirPods Max | ✅ Supported | Client shows unsupported features |
+| Other AirPods | ⚠️ Basic support | Battery, ear detection |
+
+## Building for Testing
+
+<CodeGroup>
+```bash Android Debug
+# Build debug APK
+cd android
+./gradlew assembleDebug
+
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+```bash Linux Debug
+# Build with debug symbols
+mkdir build && cd build
+cmake -DCMAKE_BUILD_TYPE=Debug ..
+make -j $(nproc)
+
+# Run with verbose logging
+QT_LOGGING_RULES="*.debug=true" ./librepods
+```
+</CodeGroup>
+
+## Community
+
+### Getting Help
+
+- **GitHub Issues**: For bug reports and feature requests
+- **GitHub Discussions**: For questions and general discussion
+- **Pull Requests**: For code review and collaboration
+
+### Code of Conduct
+
+Be respectful and constructive:
+- Be welcoming to newcomers
+- Respect differing viewpoints
+- Accept constructive criticism
+- Focus on what's best for the project
+
+## Important Notes
+
+<Warning>
+**Root/Xposed Requirements (Android)**
+
+Most Android devices require Xposed due to a Bluetooth stack bug. When contributing Android features:
+- Document Xposed hooks clearly
+- Test on rooted devices
+- Note any non-root alternatives
+</Warning>
+
+<Note>
+**Upvote the Android Bluetooth Bug**
+
+Please upvote [Issue 371713238](https://issuetracker.google.com/issues/371713238) on Google's IssueTracker by clicking the '+1' icon. DO NOT leave comments - use the +1 button.
+</Note>
+
+## License
+
+By contributing to LibrePods, you agree that your contributions will be licensed under the GNU General Public License v3.0.
+
+```
+LibrePods - AirPods liberated from Apple's ecosystem
+Copyright (C) 2025 LibrePods contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+any later version.
+```
+
+## Special Thanks
+
+LibrePods wouldn't exist without these contributors:
+
+- **@tyalie**: First protocol documentation ([AAP-Protocol-Definition](https://github.com/tyalie/AAP-Protocol-Defintion))
+- **@rithvikvibhu** and lagrangepoint: Hearing aid feature help
+- **@devnoname120**: First root patch
+- **@timgromeyer**: First Linux app version
+- **@hackclub**: High Seas and Low Skies hosting
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture Guide" icon="sitemap" href="/development/architecture">
+    Understand the codebase structure
+  </Card>
+  <Card title="Build Android" icon="android" href="/development/building-android">
+    Set up Android development
+  </Card>
+  <Card title="Build Linux" icon="linux" href="/development/building-linux">
+    Set up Linux development
+  </Card>
+  <Card title="Protocol Docs" icon="bluetooth" href="/protocol/proximity-pairing">
+    Learn the BLE protocol
+  </Card>
+</CardGroup>
+
+---
+
+Thank you for contributing to LibrePods! Together, we're liberating AirPods from Apple's ecosystem. 🎧

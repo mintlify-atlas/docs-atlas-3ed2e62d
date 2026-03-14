@@ -1,0 +1,80 @@
+---
+title: 'Handshake'
+description: 'Establish a connection with AirPods using the AAP handshake protocol'
+---
+
+## Overview
+
+The handshake packet is **required** to establish a connection with AirPods. Without sending this packet, the AirPods will not respond to any subsequent commands or requests.
+
+AAP (Apple Accessory Protocol) runs on top of L2CAP with PSM **0x1001** (4097).
+
+## Handshake Packet
+
+Send this packet immediately after establishing the L2CAP connection:
+
+```plaintext
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+```
+
+<ParamField path="Packet Format" type="bytes">
+  Fixed 16-byte sequence that initiates the AAP connection
+</ParamField>
+
+<Note>
+  This packet and the special features packet are sometimes hidden from PacketLogger by Apple, but occasionally appear in captures.
+</Note>
+
+## Special Features for AirPods Pro 2
+
+<Warning>
+  This section applies to AirPods Pro 2 and may work for AirPods 4 ANC (not tested).
+</Warning>
+
+Apple restricts certain features behind specific OS versions and Apple Silicon devices. To enable these features on non-Apple devices, send this packet after the handshake:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+### Enabled Features
+
+This packet unlocks the following capabilities:
+
+<ResponseField name="Conversational Awareness" type="feature">
+  Enables Conversational Awareness to work when audio is playing. Without this packet, CA only functions when no audio is playing.
+</ResponseField>
+
+<ResponseField name="Adaptive Transparency" type="feature">
+  Enables the Adaptive Transparency mode. Without this packet, you can set Adaptive Transparency but the AirPods won't respond with the confirmation packet.
+</ResponseField>
+
+<Note>
+  This packet was captured using PacketLogger on an Intel Mac running macOS Sequoia 15.0.1.
+</Note>
+
+## Connection Sequence
+
+Follow this sequence when connecting to AirPods:
+
+1. **Establish L2CAP connection** to PSM 0x1001
+2. **Send handshake packet** (`00 00 04 00 01 00 02 00...`)
+3. **Send special features packet** (for AirPods Pro 2: `04 00 04 00 4d 00 ff 00...`)
+4. **Request notifications** to receive status updates (see [Notifications](/protocol/notifications))
+
+<CodeGroup>
+```plaintext Handshake
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+```
+
+```plaintext Special Features (AirPods Pro 2)
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+</CodeGroup>
+
+## Next Steps
+
+After completing the handshake:
+
+- [Request Notifications](/protocol/notifications) to receive battery, noise control, and ear detection updates
+- [Send Control Commands](/protocol/control-commands) to configure AirPods settings

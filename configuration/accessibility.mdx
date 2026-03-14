@@ -1,0 +1,518 @@
+---
+title: Accessibility Settings
+description: Configure headphone accommodation, hearing aid features, and custom transparency modes
+---
+
+## Overview
+
+AirPods Pro support advanced accessibility features including headphone accommodation (EQ-based audio enhancement), hearing aid functionality with audiogram support, and customizable transparency modes. These features provide users with hearing impairments powerful tools to customize their listening experience.
+
+<Warning>
+  **VendorID Required**: Most accessibility features require your device to present Apple's VendorID (`0x004C`). See [Device ID Configuration](/configuration/device-id) for setup instructions.
+</Warning>
+
+## Headphone Accommodation
+
+Headphone Accommodation applies EQ-based audio processing to enhance audio clarity. It uses an 8-band equalizer with customizable amplification for different frequency ranges.
+
+### Packet Structure
+
+```plaintext
+04 00 04 00 53 00 84 00 02 02 [Phone] [Media]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+```
+
+<ParamField path="04 00 04 00" type="header">
+  Standard AACP packet header
+</ParamField>
+
+<ParamField path="53 00" type="opcode">
+  Headphone Accommodation opcode (little endian)
+</ParamField>
+
+<ParamField path="84 00 02 02" type="flags">
+  Fixed header bytes
+</ParamField>
+
+<ParamField path="Phone" type="toggle">
+  Enable for phone calls: `0x01` = enabled, `0x02` = disabled
+</ParamField>
+
+<ParamField path="Media" type="toggle">
+  Enable for media playback: `0x01` = enabled, `0x02` = disabled
+</ParamField>
+
+<ParamField path="EQ1-EQ8" type="amplification">
+  8-band EQ values in little-endian format, range 0-100 (duplicated 3 times)
+</ParamField>
+
+### EQ Frequency Bands
+
+The 8 EQ bands correspond to these approximate frequency ranges:
+
+| Band | Frequency Range | Description |
+|------|----------------|-------------|
+| EQ1  | 125 Hz - 250 Hz | Low bass |
+| EQ2  | 250 Hz - 500 Hz | Mid bass |
+| EQ3  | 500 Hz - 1 kHz | Low midrange |
+| EQ4  | 1 kHz - 2 kHz | Mid midrange |
+| EQ5  | 2 kHz - 4 kHz | High midrange |
+| EQ6  | 4 kHz - 8 kHz | Presence |
+| EQ7  | 8 kHz - 12 kHz | Brilliance |
+| EQ8  | 12 kHz - 16 kHz | Air |
+
+### Example Configurations
+
+<Tabs>
+  <Tab title="Balanced Enhancement">
+    Moderate boost across all frequencies for general clarity:
+    
+    ```python
+    phone_enabled = 0x01
+    media_enabled = 0x01
+    eq_values = [50, 50, 50, 50, 50, 50, 50, 50]  # All bands at 50%
+    
+    # Convert to little-endian bytes (0-100 range)
+    eq_bytes = bytes(eq_values)
+    
+    packet = bytes([0x04, 0x00, 0x04, 0x00, 0x53, 0x00, 0x84, 0x00, 0x02, 0x02, 
+                    phone_enabled, media_enabled])
+    packet += eq_bytes * 3  # Repeated 3 times
+    ```
+  </Tab>
+  
+  <Tab title="High-Frequency Boost">
+    Boost high frequencies for better speech clarity:
+    
+    ```python
+    phone_enabled = 0x01
+    media_enabled = 0x02  # Disabled for media
+    eq_values = [20, 30, 40, 60, 70, 80, 75, 65]
+    
+    eq_bytes = bytes(eq_values)
+    packet = bytes([0x04, 0x00, 0x04, 0x00, 0x53, 0x00, 0x84, 0x00, 0x02, 0x02,
+                    phone_enabled, media_enabled])
+    packet += eq_bytes * 3
+    ```
+  </Tab>
+  
+  <Tab title="Disabled">
+    Disable headphone accommodation:
+    
+    ```python
+    phone_enabled = 0x02
+    media_enabled = 0x02
+    eq_values = [0, 0, 0, 0, 0, 0, 0, 0]
+    
+    eq_bytes = bytes(eq_values)
+    packet = bytes([0x04, 0x00, 0x04, 0x00, 0x53, 0x00, 0x84, 0x00, 0x02, 0x02,
+                    phone_enabled, media_enabled])
+    packet += eq_bytes * 3
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+  The EQ values are duplicated three times in the packet. The reason for this redundancy is not documented in Apple's protocol, but all three copies should contain identical values.
+</Note>
+
+## Custom Transparency Mode
+
+Custom Transparency allows fine-tuned control over how external sounds are processed and amplified. This is particularly useful for users who need enhanced ambient awareness or conversation amplification.
+
+### Packet Structure
+
+```plaintext
+12 18 00 [enabled]
+<left bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+<right bud>
+[EQ1][EQ2][EQ3][EQ4][EQ5][EQ6][EQ7][EQ8]
+[Amplification]
+[Tone]
+[Conversation Boost]
+[Ambient Noise Reduction]
+```
+
+<Warning>
+  All numeric values in Custom Transparency mode are **IEEE 754 32-bit floats in little-endian byte order**, not simple integers.
+</Warning>
+
+### Parameters
+
+<ParamField path="Enabled" type="IEEE754 Float">
+  `0.0` = disabled, `1.0` = enabled
+</ParamField>
+
+<ParamField path="EQ1-EQ8" type="IEEE754 Float">
+  8-band equalizer values, range 0.0 to 100.0 (per ear)
+</ParamField>
+
+<ParamField path="Amplification" type="IEEE754 Float">
+  Overall amplification level, range 0.0 to 2.0 (per ear)
+</ParamField>
+
+<ParamField path="Tone" type="IEEE754 Float">
+  Tone adjustment, range 0.0 to 2.0 (per ear)
+</ParamField>
+
+<ParamField path="Conversation Boost" type="IEEE754 Float">
+  Boost speech frequencies: `0.0` = off, `1.0` = on (per ear)
+</ParamField>
+
+<ParamField path="Ambient Noise Reduction" type="IEEE754 Float">
+  Reduce background noise, range 0.0 to 1.0 (per ear)
+</ParamField>
+
+### Float Encoding Helper
+
+<CodeGroup>
+```python Python
+import struct
+
+def float_to_bytes(value: float) -> bytes:
+    """Convert float to little-endian IEEE 754 bytes"""
+    return struct.pack('<f', value)
+
+def create_transparency_packet(
+    enabled: bool,
+    left_eq: list[float],
+    left_amp: float,
+    left_tone: float,
+    left_conv_boost: bool,
+    left_noise_red: float,
+    right_eq: list[float],
+    right_amp: float,
+    right_tone: float,
+    right_conv_boost: bool,
+    right_noise_red: float
+) -> bytes:
+    packet = bytes([0x12, 0x18, 0x00])
+    packet += float_to_bytes(1.0 if enabled else 0.0)
+    
+    # Left ear
+    for eq_val in left_eq:
+        packet += float_to_bytes(eq_val)
+    packet += float_to_bytes(left_amp)
+    packet += float_to_bytes(left_tone)
+    packet += float_to_bytes(1.0 if left_conv_boost else 0.0)
+    packet += float_to_bytes(left_noise_red)
+    
+    # Right ear
+    for eq_val in right_eq:
+        packet += float_to_bytes(eq_val)
+    packet += float_to_bytes(right_amp)
+    packet += float_to_bytes(right_tone)
+    packet += float_to_bytes(1.0 if right_conv_boost else 0.0)
+    packet += float_to_bytes(right_noise_red)
+    
+    return packet
+```
+
+```kotlin Kotlin
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+fun floatToBytes(value: Float): ByteArray {
+    return ByteBuffer.allocate(4)
+        .order(ByteOrder.LITTLE_ENDIAN)
+        .putFloat(value)
+        .array()
+}
+
+fun createTransparencyPacket(
+    enabled: Boolean,
+    leftEq: FloatArray,
+    leftAmp: Float,
+    leftTone: Float,
+    leftConvBoost: Boolean,
+    leftNoiseRed: Float,
+    rightEq: FloatArray,
+    rightAmp: Float,
+    rightTone: Float,
+    rightConvBoost: Boolean,
+    rightNoiseRed: Float
+): ByteArray {
+    val packet = mutableListOf<Byte>(0x12.toByte(), 0x18.toByte(), 0x00.toByte())
+    packet.addAll(floatToBytes(if (enabled) 1.0f else 0.0f).toList())
+    
+    // Left ear
+    leftEq.forEach { packet.addAll(floatToBytes(it).toList()) }
+    packet.addAll(floatToBytes(leftAmp).toList())
+    packet.addAll(floatToBytes(leftTone).toList())
+    packet.addAll(floatToBytes(if (leftConvBoost) 1.0f else 0.0f).toList())
+    packet.addAll(floatToBytes(leftNoiseRed).toList())
+    
+    // Right ear (same pattern)
+    rightEq.forEach { packet.addAll(floatToBytes(it).toList()) }
+    packet.addAll(floatToBytes(rightAmp).toList())
+    packet.addAll(floatToBytes(rightTone).toList())
+    packet.addAll(floatToBytes(if (rightConvBoost) 1.0f else 0.0f).toList())
+    packet.addAll(floatToBytes(rightNoiseRed).toList())
+    
+    return packet.toByteArray()
+}
+```
+</CodeGroup>
+
+### Example Configuration
+
+<CodeGroup>
+```python Python Example
+# Maximum speech clarity configuration
+packet = create_transparency_packet(
+    enabled=True,
+    # Left ear
+    left_eq=[10.0, 15.0, 25.0, 40.0, 50.0, 55.0, 45.0, 30.0],
+    left_amp=1.5,
+    left_tone=1.2,
+    left_conv_boost=True,
+    left_noise_red=0.7,
+    # Right ear (same settings)
+    right_eq=[10.0, 15.0, 25.0, 40.0, 50.0, 55.0, 45.0, 30.0],
+    right_amp=1.5,
+    right_tone=1.2,
+    right_conv_boost=True,
+    right_noise_red=0.7
+)
+
+# Send via L2CAP
+sock.send(packet)
+```
+
+```kotlin Kotlin Example
+val packet = createTransparencyPacket(
+    enabled = true,
+    // Left ear
+    leftEq = floatArrayOf(10f, 15f, 25f, 40f, 50f, 55f, 45f, 30f),
+    leftAmp = 1.5f,
+    leftTone = 1.2f,
+    leftConvBoost = true,
+    leftNoiseRed = 0.7f,
+    // Right ear
+    rightEq = floatArrayOf(10f, 15f, 25f, 40f, 50f, 55f, 45f, 30f),
+    rightAmp = 1.5f,
+    rightTone = 1.2f,
+    rightConvBoost = true,
+    rightNoiseRed = 0.7f
+)
+
+bluetoothSocket.outputStream.write(packet)
+```
+</CodeGroup>
+
+### Follow-Up Required
+
+<Warning>
+  **Important**: After sending the Custom Transparency packet, you **must** also send the Headphone Accommodation packet. This is required for the changes to take effect.
+</Warning>
+
+```python
+# 1. Send Custom Transparency configuration
+sock.send(transparency_packet)
+
+# 2. Immediately send Headphone Accommodation packet
+sock.send(headphone_accommodation_packet)
+```
+
+## Hearing Aid Configuration
+
+The Hearing Aid feature requires multiple control commands working together:
+
+### Enable Hearing Aid
+
+Command identifier `0x2C` controls both enrollment and enabled state:
+
+```plaintext
+04 00 04 00 09 00 2C [enrolled] [enabled] 00 00
+```
+
+<ParamField path="enrolled" type="byte">
+  `0x01` = enrolled, `0x02` = not enrolled
+</ParamField>
+
+<ParamField path="enabled" type="byte">
+  `0x01` = enabled, `0x02` = disabled
+</ParamField>
+
+<Tabs>
+  <Tab title="Enable">
+    ```plaintext
+    04 00 04 00 09 00 2C 01 01 00 00
+    ```
+    Both enrolled and enabled
+  </Tab>
+  
+  <Tab title="Enrolled but Disabled">
+    ```plaintext
+    04 00 04 00 09 00 2C 01 02 00 00
+    ```
+    Enrolled but temporarily disabled
+  </Tab>
+  
+  <Tab title="Disable Completely">
+    ```plaintext
+    04 00 04 00 09 00 2C 02 02 00 00
+    ```
+    Not enrolled and disabled
+  </Tab>
+</Tabs>
+
+### Hearing Assist
+
+Command identifier `0x33` toggles hearing assist:
+
+```plaintext
+04 00 04 00 09 00 33 [enabled] 00 00 00
+```
+
+<ParamField path="enabled" type="byte">
+  `0x01` = enabled, `0x02` = disabled
+</ParamField>
+
+### Audiogram Integration
+
+The LibrePods Android app supports importing audiogram results to automatically configure the 8-band EQ. Users can:
+
+1. Import audiogram from hearing test results
+2. App calculates appropriate EQ values per frequency
+3. App generates and sends both Custom Transparency and Headphone Accommodation packets
+
+<Note>
+  LibrePods does **not** provide a built-in hearing test. It is recommended to use professional audiogram results for accuracy. The app only applies existing audiogram data.
+</Note>
+
+## Additional Accessibility Features
+
+### Loud Sound Reduction (PPE)
+
+Personal Protective Equipment mode caps maximum volume:
+
+<CodeGroup>
+```plaintext Enable PPE
+04 00 04 00 09 00 37 01 00 00 00
+```
+
+```plaintext Set PPE Cap Level (0-100)
+04 00 04 00 09 00 38 [level] 00 00 00
+```
+</CodeGroup>
+
+### Conversation Boost in Transparency
+
+Enhances speech frequencies when in Transparency mode. This is configured as part of Custom Transparency (see above).
+
+### Ambient Noise Reduction
+
+Reduces background noise while maintaining speech clarity. Also part of Custom Transparency configuration.
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    The LibrePods Android app provides full GUI support for all accessibility features:
+    
+    - Headphone Accommodation with visual EQ sliders
+    - Custom Transparency with per-ear controls
+    - Hearing Aid setup with audiogram import
+    - All settings persist across connections
+    
+    **Requirements**:
+    - Root access via Xposed (for VendorID spoofing)
+    - "Act as Apple device" enabled in settings
+  </Tab>
+  
+  <Tab title="Linux">
+    Linux support is in development. Currently, you must send raw packets via L2CAP:
+    
+    ```python
+    import socket
+    import struct
+    
+    sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, socket.BTPROTO_L2CAP)
+    sock.connect(("AA:BB:CC:DD:EE:FF", 0x1001))
+    
+    # Send packets as shown in examples above
+    sock.send(headphone_accommodation_packet)
+    sock.send(transparency_packet)
+    ```
+    
+    GUI support coming in future release.
+  </Tab>
+  
+  <Tab title="macOS / iOS">
+    Native support already exists on Apple platforms. LibrePods is not needed.
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Accessibility settings don't apply">
+    1. Verify VendorID is set to Apple (`0x004C`) - see [Device ID](/configuration/device-id)
+    2. Ensure you've sent the feature enablement packet first:
+       ```plaintext
+       04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+       ```
+    3. For Custom Transparency, confirm you sent Headphone Accommodation packet afterward
+    4. Disconnect and reconnect AirPods
+  </Accordion>
+  
+  <Accordion title="Float values not encoding correctly">
+    Ensure you're using **little-endian** byte order:
+    
+    ```python
+    # Correct
+    struct.pack('<f', 1.5)  # Little-endian
+    
+    # Wrong
+    struct.pack('>f', 1.5)  # Big-endian
+    struct.pack('f', 1.5)   # Platform-dependent
+    ```
+  </Accordion>
+  
+  <Accordion title="EQ changes not audible">
+    Make sure the feature is enabled:
+    - Headphone Accommodation: Both phone and media should be `0x01`
+    - Custom Transparency: Enabled float should be `1.0`
+    - Verify you're in the correct listening mode (Transparency for Custom Transparency settings)
+  </Accordion>
+  
+  <Accordion title="Hearing Aid not available">
+    Requirements:
+    - AirPods Pro 2 (or AirPods Pro 3)
+    - VendorID spoofing active
+    - Recent firmware (7A305 or newer)
+    - Both enrollment and enabled must be `0x01`
+  </Accordion>
+</AccordionGroup>
+
+## Important Notes
+
+<Note>
+  **Firmware Restrictions**: Recent AirPods Pro 2 firmware (7A305+) has specific requirements:
+  
+  - "Off" listening mode must be explicitly allowed (command `0x34`) to disable loud sound reduction
+  - Some features only work when VendorID is spoofed during initial pairing
+</Note>
+
+<Note>
+  **Audio Quality**: Extreme EQ settings can introduce distortion. Start with moderate values (30-70 range) and adjust gradually.
+</Note>
+
+<Note>
+  **Battery Impact**: Accessibility features (especially hearing aid mode) may reduce battery life slightly due to additional audio processing.
+</Note>
+
+## Related Documentation
+
+- [Device ID Configuration](/configuration/device-id) - Required VendorID spoofing setup
+- [Control Commands Reference](/protocol/control-commands) - Complete command listing
+- [Android Setup](/installation/android) - Root and Xposed requirements
+- [Noise Control](/features/noise-control) - Related listening mode features

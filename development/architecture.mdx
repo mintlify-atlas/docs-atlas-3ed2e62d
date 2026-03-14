@@ -1,0 +1,292 @@
+---
+title: Architecture
+description: LibrePods project structure and architecture overview
+---
+
+## Project Structure
+
+LibrePods is organized into multiple platform-specific implementations sharing a common protocol:
+
+```
+librepods/
+├── android/          # Android application
+│   ├── app/
+│   │   ├── src/main/java/me/kavishdevar/librepods/
+│   │   │   ├── services/      # Background services
+│   │   │   ├── utils/         # Core utilities and managers
+│   │   │   ├── composables/   # UI components
+│   │   │   ├── screens/       # App screens
+│   │   │   ├── widgets/       # Android widgets
+│   │   │   └── receivers/     # Broadcast receivers
+│   │   └── build.gradle.kts
+│   └── gradle/
+├── linux/            # Linux application (Qt6)
+│   ├── main.cpp
+│   ├── ble/          # BLE scanning and parsing
+│   ├── media/        # Media control integration
+│   ├── assets/       # UI resources
+│   └── CMakeLists.txt
+└── protocol/         # Shared protocol documentation
+```
+
+## Android Architecture
+
+The Android application follows a service-based architecture with Jetpack Compose UI.
+
+### Core Components
+
+<Steps>
+  <Step title="AirPodsService">
+    Main background service that manages AirPods connection, communication, and state.
+    
+    **Key Responsibilities:**
+    - Bluetooth connection management
+    - BLE advertisement parsing
+    - AACP (Apple Audio Control Protocol) communication
+    - Battery monitoring and notifications
+    - Ear detection and automatic pause/play
+    - Noise control mode switching
+  </Step>
+
+  <Step title="BLE Manager">
+    Handles Bluetooth Low Energy scanning and proximity pairing message parsing.
+    
+    Located at: `utils/BLEManager.kt`
+  </Step>
+
+  <Step title="AACP Manager">
+    Manages Apple Audio Control Protocol communication over RFCOMM.
+    
+    **Features:**
+    - Noise control commands
+    - Hearing aid configuration
+    - Transparency mode customization
+    - Head gesture detection
+    - Conversational awareness
+    
+    Located at: `utils/AACPManager.kt`
+  </Step>
+
+  <Step title="ATT Manager">
+    Handles Bluetooth Attribute Protocol (ATT) for low-level device communication.
+    
+    Located at: `utils/ATTManager.kt`
+  </Step>
+</Steps>
+
+### Service Architecture
+
+```kotlin
+AirPodsService (Foreground Service)
+├── BLEManager
+│   └── Proximity Pairing Message Parser
+├── BluetoothConnectionManager
+│   ├── RFCOMM Socket Management
+│   └── Profile Connection Monitoring
+├── AACPManager
+│   ├── Command Processing
+│   └── Response Handling
+├── ATTManager
+│   └── Low-level BT Communication
+├── MediaController
+│   └── Audio Playback Control
+└── GestureDetector
+    └── Head Gesture Recognition
+```
+
+### UI Layer
+
+The UI is built with Jetpack Compose and follows Material 3 design:
+
+- **MainActivity**: Main entry point with navigation
+- **Composables**: Reusable UI components (buttons, sliders, settings)
+- **Screens**: Full-screen views for different features
+- **Widgets**: Home screen widgets for battery and noise control
+
+### Root Requirements
+
+<Warning>
+The Android app requires Xposed Framework on most devices due to a Bluetooth stack bug. This allows:
+- Proper MTU negotiation
+- Apple Device ID spoofing (DID profile modification)
+- Access to restricted Bluetooth APIs
+
+Exception: ColorOS/OxygenOS 16 works without root for basic features.
+</Warning>
+
+## Linux Architecture
+
+The Linux application uses Qt6 with QML for the UI and native C++ for core functionality.
+
+### Core Components
+
+<Steps>
+  <Step title="AirPodsTrayApp (main.cpp)">
+    Main application class coordinating all components.
+    
+    **Key Features:**
+    - System tray integration
+    - Settings persistence (QSettings)
+    - Cross-device handoff
+    - Auto-start management
+  </Step>
+
+  <Step title="BleManager">
+    Qt Bluetooth-based BLE scanner.
+    
+    **Functions:**
+    - Scans for Apple manufacturer data (0x004C)
+    - Parses proximity pairing messages
+    - Extracts battery levels and device state
+    
+    Located at: `linux/ble/blemanager.cpp`
+  </Step>
+
+  <Step title="BluetoothMonitor">
+    Monitors BlueZ D-Bus for device connection/disconnection events.
+    
+    Located at: `linux/BluetoothMonitor.cpp`
+  </Step>
+
+  <Step title="MediaController">
+    Integrates with PulseAudio for automatic playback control.
+    
+    **Features:**
+    - Ear detection-based pause/play
+    - MPRIS integration for media controls
+    - Audio routing on pod removal
+    
+    Located at: `linux/media/mediacontroller.cpp`
+  </Step>
+
+  <Step title="TrayIconManager">
+    System tray icon and menu management.
+    
+    Located at: `linux/trayiconmanager.cpp`
+  </Step>
+</Steps>
+
+### Qt6 Architecture
+
+```
+AirPodsTrayApp (QObject)
+├── TrayIconManager (QSystemTrayIcon)
+│   └── Context Menu
+├── BleManager (QBluetoothDeviceDiscoveryAgent)
+│   └── Device Filtering
+├── BluetoothMonitor (QDBusInterface)
+│   └── BlueZ D-Bus Integration
+├── MediaController
+│   ├── PulseAudioController
+│   └── PlayerStatusWatcher (MPRIS)
+├── DeviceInfo (QObject)
+│   ├── Battery Status
+│   └── Noise Control State
+├── AutoStartManager
+│   └── XDG Autostart
+└── QML Engine
+    └── Main.qml (Settings UI)
+```
+
+### Threading Model
+
+- **Main Thread**: Qt event loop, UI rendering
+- **BLE Scanning**: Runs on Qt's internal Bluetooth thread
+- **D-Bus Monitoring**: Asynchronous signal/slot connections
+- **Media Control**: PulseAudio threaded mainloop
+
+## Shared Protocol
+
+Both platforms implement the same protocol layers:
+
+### 1. BLE Discovery Layer
+- Scans for Apple manufacturer data (0x004C)
+- Parses proximity pairing messages (0x07 prefix)
+- Extracts battery, ear detection, and device model
+
+### 2. RFCOMM Communication Layer
+- Establishes connection to Apple Audio Control Protocol UUID
+- Sends/receives AACP commands
+- Handles command acknowledgments and responses
+
+### 3. ATT/GATT Layer (Android)
+- Direct Bluetooth Attribute Protocol access
+- Used for advanced features (hearing aid, custom transparency)
+
+<Note>
+Linux currently uses a separate Python script (`hearing-aid-adjustments.py`) for hearing aid features because Qt Bluetooth doesn't support PSM-based socket connections. This will be unified in future versions.
+</Note>
+
+## Data Flow
+
+<Steps>
+  <Step title="Discovery">
+    BLE scanner detects AirPods via manufacturer data advertisement.
+  </Step>
+
+  <Step title="Connection">
+    App establishes RFCOMM connection when AirPods connect via Bluetooth.
+  </Step>
+
+  <Step title="State Sync">
+    App queries current device state (noise control mode, battery, settings).
+  </Step>
+
+  <Step title="Monitoring">
+    Continuous BLE scanning updates battery and ear detection state.
+  </Step>
+
+  <Step title="Commands">
+    User actions trigger AACP commands sent over RFCOMM.
+  </Step>
+
+  <Step title="Responses">
+    Device sends acknowledgments and state updates back to app.
+  </Step>
+</Steps>
+
+## Cross-Platform Considerations
+
+### Android-Specific
+- Requires Xposed hooks for Bluetooth stack fixes
+- Foreground service for persistent connection
+- Native library (C++) for performance-critical operations
+- Widget and Quick Settings tile integration
+
+### Linux-Specific
+- BlueZ D-Bus integration for device monitoring
+- PulseAudio for media control
+- WirePlumber/PipeWire AVRCP configuration for media controls
+- XDG Desktop Entry for autostart
+- System tray-first UI approach
+
+## Build Systems
+
+### Android: Gradle
+- Kotlin DSL (`build.gradle.kts`)
+- AGP (Android Gradle Plugin) 8.x
+- CMake for native code
+- Jetpack Compose compiler
+
+### Linux: CMake
+- Qt6 integration via `find_package(Qt6)`
+- OpenSSL for cryptography
+- PulseAudio via pkg-config
+- Translation support (Qt Linguist)
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Build Android" icon="android" href="/development/building-android">
+    Set up and build the Android application
+  </Card>
+  <Card title="Build Linux" icon="linux" href="/development/building-linux">
+    Set up and build the Linux application
+  </Card>
+  <Card title="Protocol Details" icon="bluetooth" href="/protocol/proximity-pairing">
+    Deep dive into the BLE protocol
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Contribute to LibrePods development
+  </Card>
+</CardGroup>

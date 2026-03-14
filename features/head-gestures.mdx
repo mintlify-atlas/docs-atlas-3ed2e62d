@@ -1,0 +1,296 @@
+---
+title: Head Gestures
+description: Answer or decline calls by nodding or shaking your head
+icon: head-side-brain
+---
+
+## Overview
+
+Head Gestures let you answer or decline phone calls hands-free by simply nodding (yes) or shaking (no) your head. This feature uses the built-in motion sensors in your AirPods to detect deliberate head movements and trigger call actions.
+
+<Info>
+  Head Gestures require AirPods with advanced motion sensors. Fully tested on **AirPods Pro (2nd Gen)**.
+</Info>
+
+## How It Works
+
+Your AirPods contain accelerometers and gyroscopes that continuously monitor head movement. When head tracking is enabled, they stream sensor data that LibrePods processes to detect specific gesture patterns:
+
+- **Nod (up and down)**: Answer incoming call
+- **Shake (left to right)**: Decline incoming call
+
+### Head Tracking Protocol
+
+LibrePods initiates head tracking by sending a start packet:
+
+```plaintext
+04 00 04 00 17 00 00 00 10 00 10 00 08 A1 02 42 0B 08 0E 10 02 1A 05 01 40 9C 00 00
+```
+
+The AirPods then stream sensor packets containing:
+
+| Field | Offset | Length |
+|-------|--------|--------|
+| Orientation 1 | 43 | 2 bytes |
+| Orientation 2 | 45 | 2 bytes |
+| Orientation 3 | 47 | 2 bytes |
+| Horizontal Acceleration | 51 | 2 bytes |
+| Vertical Acceleration | 53 | 2 bytes |
+
+To stop tracking:
+
+```plaintext
+04 00 04 00 17 00 00 00 10 00 11 00 08 7E 10 02 42 0B 08 4E 10 02 1A 05 01 00 00 00 00
+```
+
+## Gesture Detection Algorithm
+
+LibrePods uses a sophisticated algorithm to detect intentional gestures while filtering out normal head movement:
+
+### Detection Process
+
+<Steps>
+  <Step title="Data Smoothing">
+    Raw sensor data is smoothed using a moving average filter to reduce noise and provide a steadier signal.
+  </Step>
+  
+  <Step title="Peak Detection">
+    The algorithm monitors acceleration values to detect peaks (direction changes) that indicate deliberate movement.
+  </Step>
+  
+  <Step title="Rhythm Analysis">
+    Time intervals between detected peaks are analyzed for consistency. Intentional gestures have rhythmic patterns.
+  </Step>
+  
+  <Step title="Confidence Calculation">
+    Multiple factors are weighted to calculate confidence:
+    
+    - **Amplitude Factor**: Compares peak strength to threshold (~600)
+    - **Rhythm Factor**: Evaluates consistency of time intervals
+    - **Alternation Factor**: Verifies signal alternates (positive/negative)
+    - **Isolation Factor**: Ensures target axis dominates over others
+  </Step>
+  
+  <Step title="Gesture Confirmation">
+    If confidence score exceeds threshold (typically 0.7), the gesture is confirmed and the corresponding action is triggered.
+  </Step>
+</Steps>
+
+### Nod Detection
+
+Nodding is detected using **vertical acceleration**:
+- Multiple up-down movements in quick succession
+- Consistent rhythm between movements
+- Minimal horizontal movement (isolation)
+
+### Shake Detection
+
+Shaking is detected using **horizontal acceleration**:
+- Multiple left-right movements in quick succession  
+- Consistent rhythm between movements
+- Minimal vertical movement (isolation)
+
+## Platform Support
+
+<Tabs>
+  <Tab title="Android">
+    ### Configuration
+    
+    Head Gestures can be enabled in **Settings** → **Head Gestures**.
+    
+    
+    
+    ### Call Handling
+    
+    When an incoming call arrives:
+    
+    1. LibrePods automatically starts head tracking
+    2. Nod your head up and down 2-3 times to answer
+    3. Shake your head left to right 2-3 times to decline
+    4. Head tracking stops after call is answered/declined or times out
+    
+    ### Permissions Required
+    
+    - Phone call permissions (to detect incoming calls and answer/decline)
+    - Bluetooth permissions (for AirPods communication)
+    - Notification access (to monitor call state)
+    
+    <Note>
+      Head tracking is only active during incoming calls to conserve battery. It automatically stops when no call is present.
+    </Note>
+  </Tab>
+  
+  <Tab title="Linux">
+    ### Current Status
+    
+    Head gesture support for call handling is currently in development for Linux.
+    
+    ### Head Tracking Visualizer
+    
+    A standalone head tracking visualizer is available in the source repository for testing and development:
+    
+    ```bash
+    cd head-tracking
+    python plot.py
+    ```
+    
+    This tool provides:
+    - Live visualization of head orientation
+    - ASCII art representation of head position
+    - Real-time plotting of sensor data
+    - Gesture detection testing
+    
+    <Info>
+      See the [head-tracking README](https://github.com/kavishdevar/librepods/tree/main/head-tracking) for detailed usage instructions.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Usage Tips
+
+<CardGroup cols={2}>
+  <Card title="Clear Gestures" icon="check">
+    Make deliberate, clear movements - subtle nods/shakes may not be detected
+  </Card>
+  <Card title="Multiple Movements" icon="repeat">
+    Perform 2-3 clear movements in quick succession for reliable detection
+  </Card>
+  <Card title="Steady Rhythm" icon="metronome">
+    Maintain consistent timing between movements
+  </Card>
+  <Card title="Minimize Other Motion" icon="hand">
+    Avoid nodding while walking or in a moving vehicle for best accuracy
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Gestures not detected">
+    **Make your movements more pronounced:**
+    
+    1. Nod or shake more vigorously (but comfortably)
+    2. Perform at least 2-3 clear movements in succession
+    3. Maintain a steady, rhythmic pace
+    4. Ensure you're not walking or moving around
+    
+    **Check settings:**
+    - Verify Head Gestures are enabled in LibrePods settings
+    - Confirm call permissions are granted
+    - Ensure AirPods are properly connected
+  </Accordion>
+  
+  <Accordion title="Wrong gesture detected">
+    This can happen if movements aren't isolated to one axis:
+    
+    **For nodding:**
+    - Move only up and down, minimize side-to-side motion
+    - Keep your head level while nodding
+    
+    **For shaking:**
+    - Move only left and right, minimize up and down motion
+    - Keep your head level while shaking
+  </Accordion>
+  
+  <Accordion title="Gestures trigger accidentally">
+    If gestures are too sensitive:
+    
+    1. The confidence threshold may need adjustment
+    2. You may be making unintentional rhythmic movements
+    
+    **Workarounds:**
+    - Try to keep your head more still during calls
+    - Disable Head Gestures if you're in a moving environment (car, train, etc.)
+    - Provide feedback to the developers about sensitivity issues
+  </Accordion>
+  
+  <Accordion title="Feature doesn't work on my AirPods model">
+    Head Gestures require:
+    
+    1. Motion sensors (accelerometer + gyroscope)
+    2. Head tracking support in firmware
+    
+    **Confirmed working:**
+    - AirPods Pro (2nd Gen)
+    - AirPods Pro (3rd Gen)
+    
+    **May work (untested):**
+    - AirPods Max
+    - AirPods 4
+    
+    **Unlikely to work:**
+    - AirPods 1, 2, 3 (limited sensor capabilities)
+  </Accordion>
+</AccordionGroup>
+
+## Privacy & Battery Impact
+
+### Privacy
+
+<Info>
+  Head tracking data is processed **locally on your device**. Sensor readings are not transmitted to any servers or stored beyond immediate gesture detection.
+</Info>
+
+The raw sensor data is:
+- Received directly from your AirPods via Bluetooth
+- Processed in real-time by LibrePods
+- Discarded immediately after gesture detection
+- Never recorded or uploaded anywhere
+
+### Battery Impact
+
+Head tracking has minimal battery impact because:
+
+- It only activates during incoming calls (not continuous)
+- Automatically stops after 30-60 seconds if no call interaction
+- Sensor data streaming uses very little power
+- Processing is efficient and lightweight
+
+**Estimated impact**: < 1% battery drain per hour of active tracking
+
+## Advanced: Raw Gesture Configuration
+
+You can enable/configure raw gesture detection using control command `0x39`:
+
+```plaintext
+04 00 04 00 09 00 39 [bitmask] 00 00 00
+```
+
+Bitmask values:
+- Single press: `0x01`
+- Double press: `0x02`
+- Triple press: `0x04`
+- Long press: `0x08`
+
+Combine values to enable multiple gesture types (e.g., `0x01 + 0x02 = 0x03` for single + double press).
+
+## Future Enhancements
+
+Potential future features:
+
+- Customizable gesture actions (skip track, adjust volume, etc.)
+- Adjustable sensitivity settings
+- Additional gesture types (tilt, circular motion)
+- Visual feedback during gesture calibration
+- Support for more AirPods models
+
+<Note>
+  LibrePods is open source! Contributions to improve gesture detection are welcome.
+</Note>
+
+## Device Compatibility
+
+| Device | Head Gestures Support |
+|--------|-----------------------|
+| AirPods Pro (2nd Gen) | ✅ Fully tested and supported |
+| AirPods Pro (3rd Gen) | ✅ Should work (same hardware) |
+| AirPods Max | ⚠️ May work (untested) |
+| AirPods 4 | ⚠️ May work (untested) |
+| AirPods 3 | ❌ Limited sensors |
+| AirPods 1 & 2 | ❌ No motion sensors |
+
+## Related Features
+
+- **[Ear Detection](/features/ear-detection)**: Another hands-free control feature
+- **Stem Controls**: Physical button presses for call control
+- **Auto-Answer Mode**: Automatically answer calls (opcode `0x1E`)

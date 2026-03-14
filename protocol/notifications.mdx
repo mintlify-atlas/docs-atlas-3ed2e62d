@@ -1,0 +1,276 @@
+---
+title: 'Notifications'
+description: 'Subscribe to and receive status updates from AirPods'
+---
+
+## Overview
+
+Notifications allow your application to receive real-time updates from AirPods, including battery status, noise control mode changes, ear detection events, and conversational awareness triggers.
+
+<Note>
+  You must send the [handshake packet](/protocol/handshake) before requesting notifications.
+</Note>
+
+## Requesting Notifications
+
+Send one of these packets to subscribe to all AirPods notifications:
+
+<CodeGroup>
+```plaintext Option 1 (Recommended)
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+```plaintext Option 2
+04 00 04 00 0F 00 FF FF FF FF
+```
+</CodeGroup>
+
+Both packets work identically and enable notifications for:
+- Battery status updates
+- Noise control mode changes
+- Ear detection events
+- Conversational awareness triggers
+- Device metadata
+
+<Info>
+  These packets were captured using PacketLogger on an Intel Mac running macOS Sequoia 15.0.1.
+</Info>
+
+## Notification Types
+
+### Battery Status
+
+AirPods periodically send battery status for all components (left bud, right bud, and case).
+
+#### Packet Format
+
+```plaintext
+04 00 04 00 04 00 [count] ([component] 01 [level] [status] 01) × count
+```
+
+<ParamField path="count" type="byte">
+  Number of battery components (typically 3: left, right, case)
+</ParamField>
+
+<ParamField path="component" type="byte">
+  Battery component identifier
+  - `0x02` - Right bud
+  - `0x04` - Left bud
+  - `0x08` - Case
+</ParamField>
+
+<ParamField path="level" type="byte">
+  Battery percentage (0-100)
+</ParamField>
+
+<ParamField path="status" type="byte">
+  Charging status
+  - `0x00` - Unknown
+  - `0x01` - Charging
+  - `0x02` - Discharging
+  - `0x04` - Disconnected
+</ParamField>
+
+#### Example Packet
+
+```plaintext
+04 00 04 00 04 00 03 02 01 64 02 01 04 01 63 01 01 08 01 11 02 01
+```
+
+| Byte | Value | Interpretation |
+|------|-------|----------------|
+| 7 | `0x03` | Battery count: 3 |
+| 8 | `0x02` | Component: Right bud |
+| 9 | `0x01` | Spacer |
+| 10 | `0x64` | Level: 100% |
+| 11 | `0x02` | Status: Discharging |
+| 12 | `0x01` | End marker |
+| 13 | `0x04` | Component: Left bud |
+| 14 | `0x01` | Spacer |
+| 15 | `0x63` | Level: 99% |
+| 16 | `0x01` | Status: Charging |
+| 17 | `0x01` | End marker |
+| 18 | `0x08` | Component: Case |
+| 19 | `0x01` | Spacer |
+| 20 | `0x11` | Level: 17% |
+| 21 | `0x02` | Status: Discharging |
+| 22 | `0x01` | End marker |
+
+### Noise Control Mode
+
+Received when the noise control mode changes (via stem press or control command).
+
+#### Packet Format
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+<ParamField path="mode" type="byte">
+  Active noise control mode
+  - `0x01` - Off
+  - `0x02` - Noise Cancellation
+  - `0x03` - Transparency
+  - `0x04` - Adaptive Transparency
+</ParamField>
+
+<Warning>
+  If your AirPods support Adaptive Transparency but you haven't sent the [special features packet](/protocol/handshake#special-features-for-airpods-pro-2), the AirPods may respond with a different mode (e.g., `0x02` instead of `0x04`).
+</Warning>
+
+### Ear Detection
+
+Received when earbuds are inserted, removed, or placed in the case.
+
+#### Packet Format
+
+```plaintext
+04 00 04 00 06 00 [primary] [secondary]
+```
+
+<ParamField path="primary" type="byte">
+  Primary pod status (active microphone)
+  - `0x00` - In ear
+  - `0x01` - Out of ear
+  - `0x02` - In case
+</ParamField>
+
+<ParamField path="secondary" type="byte">
+  Secondary pod status
+  - `0x00` - In ear
+  - `0x01` - Out of ear
+  - `0x02` - In case
+</ParamField>
+
+<Note>
+  If the primary pod is removed, the microphone switches to the secondary pod, making it the new primary. A new packet is sent reflecting this change.
+</Note>
+
+### Conversational Awareness
+
+Received when the wearer starts or stops speaking.
+
+#### Real-time Volume Adjustment
+
+```plaintext
+04 00 04 00 4B 00 02 00 01 [level]
+```
+
+<ParamField path="level" type="byte">
+  Volume adjustment level
+  - `0x01` / `0x02` - Person started speaking (reduce volume significantly)
+  - `0x03` - Person stopped speaking (restore normal volume)
+  - `0x04` - `0x07` - Intermediate volume levels
+  - `0x08` / `0x09` - Normal volume
+</ParamField>
+
+#### Initial State
+
+After requesting notifications, AirPods send the current Conversational Awareness state once:
+
+```plaintext
+04 00 04 00 09 00 28 [status] 00 00 00
+```
+
+<ParamField path="status" type="byte">
+  Conversational Awareness state
+  - `0x01` - Enabled
+  - `0x02` - Disabled
+</ParamField>
+
+**Example:**
+```plaintext
+04 00 04 00 09 00 28 01 00 00 00
+```
+The `0x01` at byte 7 indicates CA is enabled.
+
+<Warning>
+  This packet is only sent once after notifications are requested, not when the CA state changes via control command.
+</Warning>
+
+### Device Metadata
+
+Contains device information including name, model, serial numbers, and firmware version.
+
+#### Packet Format
+
+```plaintext
+04 00 04 00 1d [strings...]
+```
+
+The packet contains null-terminated UTF-8 strings in this order:
+
+1. Bluetooth advertising name
+2. Model number
+3. Manufacturer
+4. Serial number
+5. Firmware version
+6. Firmware version (duplicate)
+7. Software version
+8. App identifier
+9. Serial number 1
+10. Serial number 2
+11. Unknown numeric value
+12. Encrypted data
+13. Additional encrypted data
+
+#### Example Packet
+
+```plaintext
+040004001d0002d5000400416972506f64732050726f004133303438004170706c6520496e632e0051584e524848595850360036312e313836383034303030323030303030302e323731330036312e313836383034303030323030303030302e3237313300312e302e3000636f6d2e6170706c652e6163636573736f72792e757064617465722e6170702e3731004859394c5432454632364a59004833504c5748444a32364b3000363335373533360089312a6567a5400f84a3ca234947efd40b90d78436ae5946748d70273e66066a2589300035333935303630363400
+```
+
+<ResponseField name="Device Name" type="string">
+  AirPods Pro
+</ResponseField>
+
+<ResponseField name="Model" type="string">
+  A3048
+</ResponseField>
+
+<ResponseField name="Manufacturer" type="string">
+  Apple Inc.
+</ResponseField>
+
+<ResponseField name="Firmware" type="string">
+  61.186804002000000.2713
+</ResponseField>
+
+<Note>
+  The format of the encrypted data fields is not publicly known.
+</Note>
+
+## Implementation Example
+
+Typical notification handling flow:
+
+1. **Connect** to AirPods L2CAP PSM 0x1001
+2. **Send handshake** packet
+3. **Send special features** packet (for AirPods Pro 2)
+4. **Request notifications** using `04 00 04 00 0F 00 FF FF FE FF`
+5. **Receive initial state** packets (metadata, CA state)
+6. **Listen for updates** (battery, ear detection, noise control, CA triggers)
+
+<CodeGroup>
+```plaintext Request Notifications
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+```plaintext Battery Update (Example)
+04 00 04 00 04 00 03 02 01 64 02 01 04 01 63 01 01 08 01 11 02 01
+```
+
+```plaintext Noise Control Change (Example)
+04 00 04 00 09 00 0D 02 00 00 00
+```
+
+```plaintext Ear Detection (Example)
+04 00 04 00 06 00 00 00
+```
+</CodeGroup>
+
+## Next Steps
+
+- [Send Control Commands](/protocol/control-commands) to configure AirPods settings
+- Learn about [Noise Control](/features/noise-control) configuration
+- Explore [Conversational Awareness](/features/conversational-awareness) features

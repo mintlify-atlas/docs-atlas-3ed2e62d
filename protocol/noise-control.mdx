@@ -1,0 +1,222 @@
+---
+title: 'Noise Control'
+description: 'Control and monitor Active Noise Cancellation, Transparency, and Adaptive modes'
+---
+
+## Overview
+
+The noise control system on AirPods Pro allows switching between different listening modes including Noise Cancellation, Transparency, Adaptive Transparency, and Off. The protocol supports both receiving notifications when the mode changes and sending commands to change the mode.
+
+## Notification Packet Format
+
+When the noise control mode changes (via stem press or device command), the AirPods send a notification:
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+### Packet Structure
+
+<ResponseField name="Header" type="bytes">
+  Fixed header: `04 00 04 00 09 00 0D`
+</ResponseField>
+
+<ResponseField name="Mode" type="byte" required>
+  Current noise control mode (see mode table below)
+</ResponseField>
+
+<ResponseField name="Padding" type="bytes">
+  Always `00 00 00`
+</ResponseField>
+
+### Noise Control Modes
+
+| Mode | Byte Value | Description |
+|------|------------|-------------|
+| Off | `0x01` | No noise processing |
+| Noise Cancellation | `0x02` | Active noise cancellation enabled |
+| Transparency | `0x03` | Pass-through audio enabled |
+| Adaptive Transparency | `0x04` | Dynamic transparency mode |
+
+## Control Packet Format
+
+To change the noise control mode, send the same packet structure:
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+<ParamField path="Mode" type="byte" required>
+  Desired noise control mode:
+  - `0x01` - Off
+  - `0x02` - Noise Cancellation
+  - `0x03` - Transparency
+  - `0x04` - Adaptive Transparency
+</ParamField>
+
+### Response Behavior
+
+The AirPods will respond with the same packet format confirming the new mode:
+
+```plaintext
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+<Warning>
+  If you attempt to set Adaptive Transparency (`0x04`) without first sending the feature enablement packet, the AirPods may respond with a different mode (typically `0x02` for Noise Cancellation).
+</Warning>
+
+## Example Packets
+
+### Setting Noise Cancellation
+
+**Request:**
+```plaintext
+04 00 04 00 09 00 0D 02 00 00 00
+```
+
+**Response:**
+```plaintext
+04 00 04 00 09 00 0D 02 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 0D` | Standard control header |
+| 8 | `0x02` | Mode: Noise Cancellation |
+| 9-11 | `00 00 00` | Padding |
+
+### Setting Transparency Mode
+
+**Request:**
+```plaintext
+04 00 04 00 09 00 0D 03 00 00 00
+```
+
+**Response:**
+```plaintext
+04 00 04 00 09 00 0D 03 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 0D` | Standard control header |
+| 8 | `0x03` | Mode: Transparency |
+| 9-11 | `00 00 00` | Padding |
+
+### Setting Adaptive Transparency
+
+**Request:**
+```plaintext
+04 00 04 00 09 00 0D 04 00 00 00
+```
+
+**Response (if feature enabled):**
+```plaintext
+04 00 04 00 09 00 0D 04 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 0D` | Standard control header |
+| 8 | `0x04` | Mode: Adaptive Transparency |
+| 9-11 | `00 00 00` | Padding |
+
+## Enabling Adaptive Features
+
+For AirPods Pro 2, certain advanced features require enablement. Send this packet after the handshake:
+
+```plaintext
+04 00 04 00 4d 00 ff 00 00 00 00 00 00 00
+```
+
+This packet enables:
+- Conversational Awareness (when playing audio)
+- Adaptive Transparency mode
+
+<Note>
+  Without sending the feature enablement packet, attempting to set Adaptive Transparency will result in the AirPods falling back to standard Transparency or Noise Cancellation mode.
+</Note>
+
+## Adaptive Audio Noise Control
+
+When in Adaptive mode, you can control the noise filtering level:
+
+```plaintext
+04 00 04 00 09 00 2E [level] 00 00 00
+```
+
+<ParamField path="Level" type="byte" required>
+  Noise filtering level (0-100):
+  - `0x00` - Maximum noise pass-through (minimum filtering)
+  - `0x32` - Medium filtering (50)
+  - `0x64` - Maximum filtering (100)
+</ParamField>
+
+### Example: Setting Medium Adaptive Noise Level
+
+```plaintext
+04 00 04 00 09 00 2E 32 00 00 00
+```
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-7 | `04 00 04 00 09 00 2E` | Adaptive noise control header |
+| 8 | `0x32` | Level: 50 (medium filtering) |
+| 9-11 | `00 00 00` | Padding |
+
+<Note>
+  The Adaptive Audio Noise control only takes effect when the noise control mode is set to Adaptive. In other modes, this setting has no effect.
+</Note>
+
+## Configuring Available Modes
+
+You can configure which noise control modes are available for cycling via stem press:
+
+```plaintext
+04 00 04 00 09 00 1A [config] 00 00 00
+```
+
+<ParamField path="Config" type="byte" required>
+  Bitmask of available modes:
+  - Bit 0 (`0x01`) - Off mode
+  - Bit 1 (`0x02`) - ANC
+  - Bit 2 (`0x04`) - Transparency
+  - Bit 3 (`0x08`) - Adaptive
+</ParamField>
+
+### Configuration Examples
+
+**Enable ANC and Transparency only:**
+```plaintext
+04 00 04 00 09 00 1A 06 00 00 00
+```
+(`0x06` = `0x02 | 0x04`)
+
+**Enable all modes:**
+```plaintext
+04 00 04 00 09 00 1A 0F 00 00 00
+```
+(`0x0F` = `0x01 | 0x02 | 0x04 | 0x08`)
+
+**Enable Off, Transparency, and ANC (no Adaptive):**
+```plaintext
+04 00 04 00 09 00 1A 07 00 00 00
+```
+(`0x07` = `0x01 | 0x02 | 0x04`)
+
+## Implementation Notes
+
+<Info>
+  The mode configuration (0x1A command) determines which modes are available for user cycling, but you can still set any mode programmatically via the 0x0D command.
+</Info>
+
+<Warning>
+  Mode configuration packets vary based on the current state. Refer to the full AAP Definitions documentation for state-specific configuration packets when implementing mode toggling.
+</Warning>
+
+## Related Commands
+
+- [Conversational Awareness](/protocol/accessibility#conversational-awareness) - Auto-switch to Transparency when speaking
+- [Feature Enablement](/protocol/handshake) - Enable advanced features
+- [Listening Mode Configuration](/protocol/control-commands) - Configure available modes

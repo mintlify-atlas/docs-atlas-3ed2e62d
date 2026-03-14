@@ -1,0 +1,127 @@
+---
+title: 'Battery Status'
+description: 'Monitor battery levels and charging status for AirPods and case'
+---
+
+## Overview
+
+AirPods periodically send battery status packets containing information about the charge level and status of each component (left earbud, right earbud, and case). These notifications are sent automatically once you've requested notifications from the device.
+
+## Notification Packet Format
+
+Battery status packets follow this structure:
+
+```plaintext
+04 00 04 00 04 00 [battery count] ([component] 01 [level] [status] 01) × battery count
+```
+
+### Header Breakdown
+
+<ParamField path="Header" type="bytes">
+  Fixed header: `04 00 04 00 04 00`
+</ParamField>
+
+<ParamField path="Battery Count" type="byte" required>
+  Number of battery components included in this packet (typically 3: left, right, case)
+</ParamField>
+
+### Battery Component Structure
+
+Each battery component is represented by a 6-byte sequence:
+
+| Byte Position | Field | Description |
+|---------------|-------|-------------|
+| 1 | Component ID | Identifies which component (see table below) |
+| 2 | Spacer | Always `0x01` |
+| 3 | Battery Level | Percentage (0-100) |
+| 4 | Status | Charging state (see table below) |
+| 5 | End Marker | Always `0x01` |
+
+### Component IDs
+
+| Component | Byte Value |
+|-----------|------------|
+| Case | `0x08` |
+| Left Earbud | `0x04` |
+| Right Earbud | `0x02` |
+
+### Battery Status Values
+
+| Status | Byte Value |
+|--------|------------|
+| Unknown | `0x00` |
+| Charging | `0x01` |
+| Discharging | `0x02` |
+| Disconnected | `0x04` |
+
+## Example Packet
+
+Here's a real battery status packet from AirPods Pro 2:
+
+```plaintext
+04 00 04 00 04 00 03 02 01 64 02 01 04 01 63 01 01 08 01 11 02 01
+```
+
+### Byte-by-Byte Interpretation
+
+| Byte Position | Hex Value | Interpretation |
+|---------------|-----------|----------------|
+| 1-6 | `04 00 04 00 04 00` | Standard header |
+| 7 | `0x03` | Battery count: 3 components |
+| **Right Earbud** |
+| 8 | `0x02` | Component: Right earbud |
+| 9 | `0x01` | Spacer |
+| 10 | `0x64` | Battery level: 100% |
+| 11 | `0x02` | Status: Discharging |
+| 12 | `0x01` | End marker |
+| **Left Earbud** |
+| 13 | `0x04` | Component: Left earbud |
+| 14 | `0x01` | Spacer |
+| 15 | `0x63` | Battery level: 99% |
+| 16 | `0x01` | Status: Charging |
+| 17 | `0x01` | End marker |
+| **Case** |
+| 18 | `0x08` | Component: Case |
+| 19 | `0x01` | Spacer |
+| 20 | `0x11` | Battery level: 17% |
+| 21 | `0x02` | Status: Discharging |
+| 22 | `0x01` | End marker |
+
+## Receiving Battery Notifications
+
+To receive battery status notifications, you must first send the notification request packet:
+
+```plaintext
+04 00 04 00 0F 00 FF FF FF FF
+```
+
+After sending this packet, the AirPods will periodically send battery status updates.
+
+## Implementation Notes
+
+<Note>
+  Battery packets are sent automatically by the AirPods at irregular intervals. You cannot request battery status on demand - you must wait for the notification.
+</Note>
+
+<Warning>
+  If a component is disconnected (status `0x04`), the battery level value may not be accurate or meaningful.
+</Warning>
+
+## Parsing Example
+
+When parsing battery packets:
+
+1. **Verify the header** matches `04 00 04 00 04 00`
+2. **Read byte 7** to get the battery count
+3. **For each component** (starting at byte 8):
+   - Read component ID (byte 0 of sequence)
+   - Skip spacer (byte 1)
+   - Read level (byte 2)
+   - Read status (byte 3)
+   - Skip end marker (byte 4)
+   - Move to next component (6 bytes forward)
+
+## Related Commands
+
+- [Requesting Notifications](/protocol/notifications) - Enable battery status updates
+- [Connection Setup](/protocol/handshake) - Initial connection requirements
