@@ -1,0 +1,144 @@
+{
+  "projectType": "saas",
+  "projectName": "LibrePods",
+  "projectDescription": "AirPods liberated from Apple's ecosystem - unlock all premium features on Android and Linux.",
+  "theme": "almond",
+  "primaryColor": "#617d89",
+  "lightColor": "#849ca4",
+  "darkColor": "#acbcc2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "device-compatibility",
+              "installation/android",
+              "installation/linux"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/noise-control",
+              "features/ear-detection",
+              "features/battery-monitoring",
+              "features/conversational-awareness",
+              "features/head-gestures",
+              "features/hearing-aid",
+              "features/transparency-customization",
+              "features/multi-device"
+            ]
+          },
+          {
+            "group": "Platform Guides",
+            "pages": [
+              "platforms/android/setup",
+              "platforms/android/root-requirements",
+              "platforms/android/quick-settings",
+              "platforms/android/widgets",
+              "platforms/linux/setup",
+              "platforms/linux/troubleshooting"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/noise-modes",
+              "configuration/long-press",
+              "configuration/device-id",
+              "configuration/accessibility"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/common-issues",
+              "troubleshooting/android",
+              "troubleshooting/linux"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Protocol Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "protocol/introduction",
+              "protocol/aap-overview"
+            ]
+          },
+          {
+            "group": "Communication",
+            "pages": [
+              "protocol/handshake",
+              "protocol/notifications",
+              "protocol/control-commands"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "protocol/battery",
+              "protocol/noise-control",
+              "protocol/ear-detection",
+              "protocol/head-tracking",
+              "protocol/accessibility"
+            ]
+          },
+          {
+            "group": "BLE",
+            "pages": [
+              "protocol/proximity-pairing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/architecture",
+              "development/building-android",
+              "development/building-linux",
+              "development/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Noise Control Modes (ANC, Transparency, Adaptive, Off)",
+    "Automatic Ear Detection with Media Control",
+    "Real-time Battery Monitoring (Pods & Case)",
+    "Conversational Awareness",
+    "Head Gestures & Tracking",
+    "Hearing Aid with Audiogram Support",
+    "Customizable Transparency Mode",
+    "Multi-device Connectivity (up to 2 devices)",
+    "Long-press Action Customization",
+    "Accessibility Settings"
+  ],
+  "publicApiSurface": [
+    "AirPodsService - Main Android background service",
+    "AirPodsQSService - Quick Settings Tile service",
+    "AAP Protocol - L2CAP communication over PSM 0x1001",
+    "BLE Proximity Pairing - Device discovery & status",
+    "Control Commands (0x01-0x41) - Feature configuration",
+    "Notification Protocol - Real-time status updates",
+    "Battery Protocol - Multi-component battery reporting",
+    "Noise Control Protocol - Mode switching & configuration",
+    "Head Tracking Protocol - Sensor data streaming",
+    "Accessibility Protocol - Hearing aid & transparency settings",
+    "Magisk Module - Bluetooth L2CAP workaround",
+    "Linux Qt6 Application - Native desktop client"
+  ]
+}
